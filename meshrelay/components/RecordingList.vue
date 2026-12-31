@@ -91,11 +91,17 @@
                                 @change='selectAll(($event.target as HTMLInputElement).checked)'
                             >
                         </th>
-                        <th>Time</th>
+                        <th class='time'>
+                            Time
+                        </th>
                         <th>Channel</th>
-                        <th>Unit</th>
-                        <th>Length</th>
-                        <th />
+                        <th class='unit'>
+                            Unit
+                        </th>
+                        <th class='length'>
+                            Length
+                        </th>
+                        <th class='play' />
                     </tr>
                 </thead>
                 <tbody>
@@ -126,7 +132,9 @@
                                     class='mr-kind'
                                 >shared</span>
                             </td>
-                            <td><b>{{ recordingUser(r) }}</b></td>
+                            <td :title='recordingUser(r)'>
+                                <b>{{ recordingUser(r) }}</b>
+                            </td>
                             <td>{{ duration(r.duration_ms) }}</td>
                             <td>
                                 <ReplayButton

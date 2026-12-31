@@ -206,12 +206,15 @@ html[data-bs-theme='light'] .meshrelay { --mr-accent2: #1F6FEB; --mr-red2: #DC26
 .meshrelay .mr-mini.mr-send { padding: 5px 12px; border-color: #BD541C; }
 .mr-unit-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 170px; margin-top: 3px; }
 
+/* Our buttons in a window's title bar stay on one line; the title gives way */
+.btn-list:has(> .meshrelay) { flex-wrap: nowrap; flex-shrink: 0; }
+
 /* Radio log */
 .mr-log { display: flex; flex-direction: column; height: 100%; }
 .meshrelay .mr-log-tabs { flex-shrink: 0; margin-bottom: 0; }
 .meshrelay .mr-log-tabs .mr-tab { flex: none; padding: 8px 14px; }
 .meshrelay .mr-log-problem { margin: 8px 10px; }
-.mr-log-table { flex: 1; min-height: 0; overflow: auto; }
+.mr-log-table { flex: 1; min-height: 0; overflow: auto; container-type: inline-size; }
 .mr-log-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--mr-border); }
 .mr-log-filters > .form-control, .mr-log-filters > .form-select { flex: 1 1 90px; width: auto; min-width: 0; }
 .mr-log-filters > input[type='date'] { flex: 0 1 140px; }
@@ -219,21 +222,37 @@ html[data-bs-theme='light'] .meshrelay { --mr-accent2: #1F6FEB; --mr-red2: #DC26
 .mr-log-filters > .mr-mini { padding: 5px 10px; }
 .meshrelay .mr-mini:disabled { opacity: 0.45; cursor: default; }
 .meshrelay .mr-log-more { padding: 6px 12px; border-bottom: 1px solid var(--mr-border); }
-.mr-log .pick { width: 28px; padding-right: 0; }
+.mr-log .pick { width: 26px; padding-right: 0; }
 .mr-log .pick input { display: block; margin: 0; accent-color: var(--mr-accent); cursor: pointer; }
-.mr-log table { width: 100%; border-collapse: collapse; }
+/* Fixed: names are cut before the buttons are */
+.mr-log table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.mr-log th.time { width: 108px; }
+.mr-log th.unit { width: 23%; }
+.mr-log th.length { width: 88px; }
+.mr-log th.play { width: 92px; }
 .mr-log th {
     position: sticky; top: 0; z-index: 1; padding: 6px 12px; background: var(--tblr-bg-surface, #161B22); border-bottom: 1px solid var(--mr-border);
     color: var(--mr-text2); font-size: 10px; text-align: left; text-transform: uppercase; letter-spacing: 0.6px;
+    overflow: hidden; text-overflow: ellipsis;
 }
-.mr-log td { padding: 5px 12px; border-bottom: 1px solid var(--mr-border); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.mr-log td.channel { max-width: 200px; overflow: hidden; text-overflow: ellipsis; color: var(--mr-text2); }
+.mr-log td { padding: 5px 12px; border-bottom: 1px solid var(--mr-border); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.mr-log td.channel { color: var(--mr-text2); }
 .mr-log tr.live td { color: var(--mr-red); }
 .mr-log tr.emergency td { background: rgba(239, 68, 68, 0.12); }
 .mr-log tr.more td { border-bottom: 0; }
 .mr-log tr.transcript td { padding-top: 0; padding-bottom: 7px; white-space: normal; color: var(--mr-text2); font-size: 12px; line-height: 1.35; }
-.meshrelay .mr-log-unit { font-weight: 600; cursor: pointer; }
+.meshrelay .mr-log-unit { font-weight: 600; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 .meshrelay .mr-log-unit:hover { text-decoration: underline; }
+@container (max-width: 640px) {
+    .mr-log td, .mr-log th { padding-left: 6px; padding-right: 6px; }
+    .mr-log td { font-size: 12px; }
+    .mr-log th.time { width: 90px; }
+    .mr-log th.length { width: 58px; }
+    .mr-log th.play { width: 82px; }
+}
+@container (max-width: 440px) {
+    .mr-log th.unit { width: 20%; }
+}
 
 /* The alert in the middle of the screen */
 .mr-alert {

@@ -18,7 +18,7 @@ import RadioLogTools from './components/RadioLogTools.vue';
 import { followBodycams } from './lib/bodycam.ts';
 import { unreadCount } from './lib/messages.ts';
 import { plural } from './lib/texts.ts';
-import { savedBox } from './lib/window-box.ts';
+import { openingBox } from './lib/window-box.ts';
 import EmergencyAlert from './components/EmergencyAlert.vue';
 import { MeshRelayContacts } from './lib/contacts.ts';
 import { openEmergencies } from './lib/emergency-view.ts';
@@ -29,15 +29,8 @@ const MENU_KEY = 'plugin-meshrelay';
 const CONTROL_KEY = 'plugin-meshrelay-talk';
 const PANE_ID = 'plugin-meshrelay-talk';
 const BODYCAM_PANE_ID = 'plugin-meshrelay-bodycam';
-const BODYCAM_SIZE = { width: 480, height: 420 };
 const LOG_PANE_ID = 'plugin-meshrelay-log';
-const LOG_SIZE = { width: 620, height: 300 };
-const TALK_WIDTH = 400;
-const EDGE = 16;
 const ROUTE_NAME = 'home-menu-meshrelay';
-
-/** Where CloudTAK's menu begins */
-const freeUntil = () => document.querySelector('.cloudtak-main-menu')?.getBoundingClientRect().left ?? window.innerWidth;
 
 export default class MeshRelayPlugin implements PluginInstance {
     api: PluginAPI;
@@ -63,7 +56,7 @@ export default class MeshRelayPlugin implements PluginInstance {
     async enable(): Promise<void> {
         talkWindow.open = () => {
             if (this.api.float.has(PANE_ID)) return;
-            this.api.float.add({ uid: PANE_ID, name: 'MeshRelay', component: TalkPane, width: TALK_WIDTH, height: Math.min(840, window.innerHeight - 100), ...savedBox('talk') });
+            this.api.float.add({ uid: PANE_ID, name: 'MeshRelay', component: TalkPane, ...openingBox('talk') });
         };
         this.units?.stop();
         this.units = new UnitsOnMap(this.api);
@@ -98,17 +91,12 @@ export default class MeshRelayPlugin implements PluginInstance {
                 pane.name = title;
                 return;
             }
-            // In the lower right corner, as on Command
-            const right = freeUntil();
             this.api.float.add({
                 uid: BODYCAM_PANE_ID,
                 name: title,
                 component: BodycamPane,
                 actions: BodycamTools,
-                ...BODYCAM_SIZE,
-                x: Math.max(EDGE, right - BODYCAM_SIZE.width - EDGE),
-                y: Math.max(EDGE, window.innerHeight - BODYCAM_SIZE.height - EDGE),
-                ...savedBox('bodycam'),
+                ...openingBox('bodycam'),
             });
         };
         this.leaveBodycams?.();
@@ -117,18 +105,12 @@ export default class MeshRelayPlugin implements PluginInstance {
         logWindow.close = () => this.api.float.remove(LOG_PANE_ID);
         logWindow.open = () => {
             if (this.api.float.has(LOG_PANE_ID)) return;
-            // At the bottom of the map as on Command, right of the talk window
-            const left = 56 + TALK_WIDTH + EDGE;
             this.api.float.add({
                 uid: LOG_PANE_ID,
                 name: 'Radio Log',
                 component: RadioLog,
                 actions: RadioLogTools,
-                x: left,
-                y: Math.max(EDGE, window.innerHeight - LOG_SIZE.height - EDGE),
-                width: Math.max(400, Math.min(LOG_SIZE.width, freeUntil() - left - EDGE)),
-                height: LOG_SIZE.height,
-                ...savedBox('log'),
+                ...openingBox('log'),
             });
         };
 

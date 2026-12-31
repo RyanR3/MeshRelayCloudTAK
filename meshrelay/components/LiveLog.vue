@@ -3,11 +3,17 @@
         <table v-if='rows.length'>
             <thead>
                 <tr>
-                    <th>Time</th>
+                    <th class='time'>
+                        Time
+                    </th>
                     <th>Channel</th>
-                    <th>Unit</th>
-                    <th>Length</th>
-                    <th />
+                    <th class='unit'>
+                        Unit
+                    </th>
+                    <th class='length'>
+                        Length
+                    </th>
+                    <th class='play' />
                 </tr>
             </thead>
             <tbody>
@@ -30,13 +36,16 @@
                             <button
                                 type='button'
                                 class='mr-plain mr-log-unit'
-                                title='Show on the map'
+                                :title='`${e.user}: show on the map`'
                                 @click='showUnit(e.agency, e.user)'
                             >
                                 {{ e.user }}
                             </button>
                         </td>
-                        <td>
+                        <td
+                            :colspan='replayKey(e) ? 1 : 2'
+                            :title='what(e)'
+                        >
                             <IconAlertTriangle
                                 v-if='e.emergency === "raised"'
                                 :size='14'
@@ -44,9 +53,8 @@
                             />
                             {{ what(e) }}
                         </td>
-                        <td>
+                        <td v-if='replayKey(e)'>
                             <ReplayButton
-                                v-if='replayKey(e)'
                                 :play-key='replayKey(e)'
                                 label='Replay'
                                 @click='replayEntry(e)'
