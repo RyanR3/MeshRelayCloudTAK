@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.1.0
+
+- **Installs without rebuilding CloudTAK.** Upload `meshrelay-1.1.0.tar.gz` under Admin, Plugins, or use TAK Portal's Marketplace. Each user loads it once per device. If you have v1.0, see "Coming from v1.0" in the README.
+- An administrator can set the MeshRelay address for everyone.
+- Diagnostics shows the exact lines for both server settings, with your addresses, when one is missing.
+- Transmitting also stops when the network goes away, when the browser freezes the page and when the computer slept.
+- A clear message when the MeshRelay server is too old, and in CloudTAK's phone and desktop apps, where the plugin does not work.
+- Switching the plugin off or unloading it leaves nothing behind.
+- `setup.sh` now makes the two settings. `--built-in` builds the plugin into CloudTAK as before, `--remove-built-in` takes that copy out.
+
 ## v1.0.1
 
 - The talk window no longer opens under CloudTAK's callsign box in the lower left corner. The same goes for the radio log and body cam windows, for windows saved by v1.0.0, and after the browser window changes size. You can still drag a window over the box.

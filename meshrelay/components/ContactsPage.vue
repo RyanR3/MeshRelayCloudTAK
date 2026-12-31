@@ -1,7 +1,7 @@
 <template>
     <div class='d-flex flex-column w-100 h-100'>
         <div class='mr-contacts-tak'>
-            <MenuContacts />
+            <TakContacts />
         </div>
         <section
             v-if='state.status === "on"'
@@ -41,11 +41,24 @@
 </template>
 
 <script setup lang='ts'>
-import { computed, ref } from 'vue';
-import MenuContacts from '../../../src/plugins/contacts/MenuContacts.vue';
+import { computed, defineAsyncComponent, h, ref } from 'vue';
+import type { Component } from 'vue';
+import { loadRouteLocation, useRouter } from 'vue-router';
 import UnitRow from './UnitRow.vue';
 import { state } from '../lib/session.ts';
 import { unitKey } from '../lib/units-map.ts';
+import { TAK_CONTACTS_ROUTE } from '../lib/contacts.ts';
+
+const router = useRouter();
+
+/** CloudTAK's own Contacts page, as its router has it */
+const TakContacts = defineAsyncComponent({
+    loader: async () => {
+        const { matched } = await loadRouteLocation(router.resolve({ name: TAK_CONTACTS_ROUTE }));
+        return matched.at(-1)?.components?.default as Component;
+    },
+    errorComponent: () => h('div', { class: 'meshrelay mr-empty' }, 'CloudTAK\'s contacts could not be shown here. Go off duty to open them from the menu.'),
+});
 
 const search = ref('');
 const message = ref('');

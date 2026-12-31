@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #
-# MeshRelay for CloudTAK: installs, updates or removes the plugin on the
-# machine that runs CloudTAK in Docker.
+# MeshRelay for CloudTAK: makes the two settings that the plugin needs, on the
+# machine that runs CloudTAK in Docker. The plugin itself is uploaded in
+# CloudTAK. With --built-in the script builds it into CloudTAK instead.
 #
 # Copyright (C) 2026 Ryan Fridlich
 # SPDX-License-Identifier: AGPL-3.0-only
@@ -38,14 +39,19 @@ DRY=0
 ALLOW_CONSOLE=0
 UNINSTALL=0
 REBUILD=0
+BUILT_IN=0                  # 1: build the plugin into CloudTAK
+TAKE_OUT=0                  # 1: remove a built-in copy
 BACKUP_ROOT='/var/backups/meshrelay-cloudtak'
 
 usage() {
     cat <<'EOF'
 MeshRelay for CloudTAK setup
 
-  sudo bash setup.sh [options]              install or update the plugin
-  sudo bash setup.sh --uninstall [options]  remove it
+  sudo bash setup.sh [options]              allow CloudTAK and MeshRelay to talk
+  sudo bash setup.sh --uninstall [options]  take the settings away again
+
+The plugin itself is a file, meshrelay-<version>.tar.gz. A CloudTAK
+administrator uploads it, or installs it from TAK Portal's Marketplace.
 
 Options
   --cloudtak-dir DIR    CloudTAK's folder (found by itself when left out)
@@ -57,7 +63,11 @@ Options
                         allowed web apps and restart it. Only used when MeshRelay
                         runs on this machine
   --dry-run             only show what would be done
-  --rebuild             build CloudTAK again even when nothing changed
+  --remove-built-in     also remove a copy that was built into CloudTAK (v1.0),
+                        and build CloudTAK again without it
+  --built-in            build the plugin into CloudTAK, for everyone, instead of
+                        uploading it. Use this again after a CloudTAK update
+  --rebuild             with --built-in: build again even when nothing changed
   --backup-dir DIR      where copies of changed files go
                         (/var/backups/meshrelay-cloudtak)
   --help                show this text
@@ -93,23 +103,29 @@ have() { command -v "$1" >/dev/null 2>&1; }
 
 # ----------------------------------------------------------------- options ---
 
-need_value() { [ "$2" -ge 2 ] || die "$1 needs a value. See --help."; }
+need_value() { [ "$2" -ge 2 ] && [ "${3#--}" = "$3" ] || die "$1 needs a value. See --help."; }
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        --cloudtak-dir)  need_value "$1" $#; CT="$2"; shift 2 ;;
-        --cloudtak-url)  need_value "$1" $#; CT_URL="$2"; shift 2 ;;
-        --meshrelay-url) need_value "$1" $#; MR_URL="$2"; shift 2 ;;
-        --backup-dir)    need_value "$1" $#; BACKUP_ROOT="$2"; shift 2 ;;
+        --cloudtak-dir)  need_value "$1" $# "${2:-}"; CT="$2"; shift 2 ;;
+        --cloudtak-url)  need_value "$1" $# "${2:-}"; CT_URL="$2"; shift 2 ;;
+        --meshrelay-url) need_value "$1" $# "${2:-}"; MR_URL="$2"; shift 2 ;;
+        --backup-dir)    need_value "$1" $# "${2:-}"; BACKUP_ROOT="$2"; shift 2 ;;
         --yes|-y)        YES=1; shift ;;
         --allow-console) ALLOW_CONSOLE=1; shift ;;
         --dry-run)       DRY=1; shift ;;
         --uninstall)     UNINSTALL=1; shift ;;
         --rebuild)       REBUILD=1; shift ;;
+        --built-in)      BUILT_IN=1; shift ;;
+        --remove-built-in) TAKE_OUT=1; shift ;;
         --help|-h)       usage; exit 0 ;;
         *)               usage >&2; die "unknown option: $1" ;;
     esac
 done
+
+if [ "$BUILT_IN" = 1 ] && [ "$TAKE_OUT" = 1 ]; then die "--built-in and --remove-built-in are opposites."; fi
+if [ "$REBUILD" = 1 ] && [ "$BUILT_IN" = 0 ]; then die "--rebuild only goes with --built-in."; fi
+if [ "$UNINSTALL" = 1 ]; then BUILT_IN=0; TAKE_OUT=1; fi
 
 # --------------------------------------------- before anything: can it run ---
 
@@ -117,13 +133,13 @@ done
 
 SELF="${BASH_SOURCE[0]:-}"
 if [ -z "$SELF" ] || [ ! -f "$SELF" ]; then
-    die "this script needs the plugin files next to it. Get them first:
+    die "run this script from a file. Get it first:
   git clone --depth 1 https://github.com/RyanR3/MeshRelayCloudTAK.git
   sudo bash MeshRelayCloudTAK/setup.sh"
 fi
 HERE="$(cd "$(dirname "$SELF")" && pwd -P)"
 SRC="$HERE/$PLUGIN"
-[ "$UNINSTALL" = 1 ] || [ -f "$SRC/index.ts" ] || die "the $PLUGIN folder is missing next to this script ($SRC). Clone the whole repository, or unpack the whole release."
+[ "$BUILT_IN" = 0 ] || [ -f "$SRC/index.ts" ] || die "the $PLUGIN folder is missing next to this script ($SRC). Clone the whole repository, or unpack the whole release."
 VERSION="$(sed -n 's/^  "version": "\([0-9.]*\)".*/\1/p' "$HERE/package.json" 2>/dev/null | head -n 1)" || true
 
 [ "$(id -u)" = 0 ] || die "run it as root: sudo bash $SELF"
@@ -490,7 +506,7 @@ check_url() {
     case "$u" in
         https://*) ;;
         '') REPLY_VALUE=''; URL_ERROR="the $1 address is missing"; return 1 ;;
-        *) URL_ERROR="the $1 address must start with https:// (got \"$2\"). Browsers allow the microphone and the sign-in only over HTTPS."; return 1 ;;
+        *) URL_ERROR="the $1 address must start with https:// (got \"$2\"). Browsers allow the microphone and the sign-in only over HTTPS"; return 1 ;;
     esac
     if ! printf '%s\n' "$u" | grep -Eq '^https://[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?$'; then
         URL_ERROR="the $1 address must be only https:// and the host name, with nothing after it (got \"$2\")"; return 1
@@ -762,7 +778,7 @@ MR_CHANGED=''
 
 # ==================================================================== plan ===
 
-say "MeshRelay for CloudTAK${VERSION:+ v$VERSION}: $([ "$UNINSTALL" = 1 ] && echo remove || echo 'install or update')"
+say "MeshRelay for CloudTAK${VERSION:+ v$VERSION}: $([ "$UNINSTALL" = 1 ] && echo remove || { [ "$BUILT_IN" = 1 ] && echo 'build into CloudTAK' || echo 'settings'; })"
 
 find_cloudtak
 find_project
@@ -774,7 +790,7 @@ ok "version  ${CT_VERSION:-not found}"
 if [ "$UNINSTALL" = 0 ]; then
     [ -n "$CT_VERSION" ] || die "could not read CloudTAK's version from $CT/api/package.json."
     ver_ge "$CT_VERSION" "$MIN_CLOUDTAK" || die "this CloudTAK is $CT_VERSION. The plugin needs $MIN_CLOUDTAK or later. Update CloudTAK first."
-    [ "$CT_VERSION" = "$BUILT_FOR" ] || warn "the plugin was checked with CloudTAK $BUILT_FOR, not $CT_VERSION. If it does not build, your running CloudTAK stays as it is."
+    [ "$BUILT_IN" = 0 ] || [ "$CT_VERSION" = "$BUILT_FOR" ] || warn "the plugin was checked with CloudTAK $BUILT_FOR, not $CT_VERSION. If it does not build, your running CloudTAK stays as it is."
 fi
 
 RUN_VERSION=''; RUNNING_IMAGE=''
@@ -783,10 +799,10 @@ if [ -n "$API_ID" ]; then
     RUN_VERSION="$(docker exec "$API_ID" cat /home/etl/api/package.json 2>/dev/null </dev/null |
         sed -n 's/^[[:space:]]*"version": *"\([^"]*\)".*/\1/p' | head -n 1)" || true
     if [ -n "$RUN_VERSION" ] && [ -n "$CT_VERSION" ] && [ "$RUN_VERSION" != "$CT_VERSION" ]; then
-        warn "CloudTAK $RUN_VERSION is running, but its folder holds $CT_VERSION. Building the plugin in also updates CloudTAK. Consider doing that first, on its own, after a backup."
+        warn "CloudTAK $RUN_VERSION is running, but its folder holds $CT_VERSION. If CloudTAK is built now, that also updates it. Consider doing that first, on its own, after a backup."
     fi
 else
-    note "CloudTAK's api container was not found. It will be started."
+    note "CloudTAK's api container was not found."
 fi
 
 FILES="$TMP/files"
@@ -804,7 +820,7 @@ if [ -n "$API_ID" ]; then
     if [ -s "$FILES.more" ]; then
         die "CloudTAK was started with a compose file that 'docker compose' does not load by itself in $CT:
 $(sed 's/^/  /' "$FILES.more")
-Building without it would drop its settings. List every file in .env, for example
+Starting it without that file would drop its settings. List every file in .env, for example
   COMPOSE_FILE=docker-compose.yml:$(basename "$(head -n 1 "$FILES.more")")
 then run this script again."
     fi
@@ -812,7 +828,7 @@ fi
 
 BEFORE="$TMP/before.yml"
 config_with "$FILES" "$BEFORE" || { sed 's/^/  /' "$BEFORE.err" | head -n 5 >&2; die "'docker compose config' fails in $CT. Nothing was changed. Repair that first."; }
-api_key_in "$BEFORE" build >/dev/null || die "CloudTAK's compose file does not build the api service here (it uses a ready-made image), so a plugin cannot be built in."
+[ "$BUILT_IN" = 0 ] || api_key_in "$BEFORE" build >/dev/null || die "CloudTAK's compose file does not build the api service here (it uses a ready-made image), so a plugin cannot be built in."
 IMAGE="$(api_key_in "$BEFORE" image || true)"
 IMAGE="${IMAGE:-${PROJECT:-$(sed -n 's/^name: *"\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' "$BEFORE" | head -n 1)}-api}"
 ROLLBACK_IMAGE="${IMAGE%%@*}"
@@ -837,9 +853,9 @@ plan_meshrelay
 DEST="$CT/app/plugins/$PLUGIN"
 [ ! -L "$DEST" ] || die "$DEST is a symbolic link. Docker does not follow it. Remove the link and run this again."
 PLUGIN_DO=none
-if [ "$UNINSTALL" = 1 ]; then
+if [ "$TAKE_OUT" = 1 ]; then
     [ ! -e "$DEST" ] || PLUGIN_DO=remove
-else
+elif [ "$BUILT_IN" = 1 ]; then
     if [ ! -e "$DEST" ]; then PLUGIN_DO=add
     elif ! diff -r -x '._*' -x .DS_Store "$SRC" "$DEST" >/dev/null 2>&1 || [ -n "$(find "$DEST" -name '._*' | head -n 1)" ]; then PLUGIN_DO=replace; fi
 fi
@@ -862,17 +878,18 @@ ignore_text() {
 IGNORE_DO=none
 if [ -f "$IGNORE" ]; then
     FIRST="$(head -n 1 "$IGNORE" | tr -d '\r')"
-    if [ "$UNINSTALL" = 1 ]; then
+    if [ "$TAKE_OUT" = 1 ]; then
         if [ "$FIRST" = "$IGNORE_HEAD" ]; then
             # Other plugins need it as much as this one did.
             if [ -z "$(find "$CT/app/plugins" -mindepth 1 -maxdepth 1 -type d ! -name "$PLUGIN" | head -n 1)" ]; then IGNORE_DO=remove
             else note "Dockerfile.dockerignore stays, because the other plugins in app/plugins need it"; fi
         elif grep -q "$MARK\$" "$IGNORE"; then IGNORE_DO=cut; fi
+    elif [ "$BUILT_IN" = 0 ]; then :
     elif [ "$FIRST" = "$IGNORE_HEAD" ] && [ -f "$CT/.dockerignore" ]; then
         ignore_text > "$TMP/ignore"
         cmp -s "$TMP/ignore" "$IGNORE" || IGNORE_DO=write
     elif leaves_out "$IGNORE"; then IGNORE_DO=append; fi
-elif [ "$UNINSTALL" = 0 ] && [ -f "$CT/.dockerignore" ] && leaves_out "$CT/.dockerignore"; then
+elif [ "$BUILT_IN" = 1 ] && [ -f "$CT/.dockerignore" ] && leaves_out "$CT/.dockerignore"; then
     IGNORE_DO=write
 fi
 if [ "$IGNORE_DO" != none ] && tracked Dockerfile.dockerignore; then
@@ -1006,10 +1023,10 @@ BUILD=0
 if [ "$PLUGIN_DO" != none ] || [ "$IGNORE_DO" != none ] || [ "$REBUILD" = 1 ]; then BUILD=1; fi
 # Files in place, but the running CloudTAK was built without them
 has_plugin() { grep -q . "$TMP/bundle"; }
-if [ "$BUILD" = 0 ] && [ "$UNINSTALL" = 0 ] && [ -n "$API_ID" ]; then
+if [ "$BUILD" = 0 ] && [ "$BUILT_IN" = 1 ] && [ -n "$API_ID" ]; then
     docker exec "$API_ID" grep -rlF "$WHOAMI" /home/etl/app/dist/assets > "$TMP/bundle" 2>/dev/null </dev/null || true
     has_plugin || BUILD=1
-elif [ -z "$API_ID" ] && [ "$UNINSTALL" = 0 ]; then BUILD=1; fi
+elif [ -z "$API_ID" ] && [ "$BUILT_IN" = 1 ]; then BUILD=1; fi
 CT_CHANGE=0
 if [ "$BUILD" = 1 ] || [ "$CSP_DO" != none ]; then CT_CHANGE=1; fi
 
@@ -1022,14 +1039,14 @@ case "$PLUGIN_DO" in
     add)     will "Copy the plugin to $DEST" ;;
     replace) will "Replace the plugin in $DEST (a copy of the old one is kept)" ;;
     remove)  will "Remove $DEST (a copy is kept)" ;;
-    none)    [ "$UNINSTALL" = 1 ] || ok "The plugin's files are up to date" ;;
+    none)    [ "$BUILT_IN" = 0 ] || ok "The plugin's files are up to date" ;;
 esac
 case "$IGNORE_DO" in
     write)  will "Write $IGNORE, so that Docker takes the plugin into the build. CloudTAK's own .dockerignore stays as it is" ;;
     append) will "Add the plugin to $IGNORE" ;;
     cut)    will "Take the plugin out of $IGNORE" ;;
     remove) will "Remove $IGNORE, which this script made" ;;
-    none)   [ "$UNINSTALL" = 1 ] || ok "Docker takes the plugin into the build" ;;
+    none)   [ "$BUILT_IN" = 0 ] || ok "Docker takes the plugin into the build" ;;
 esac
 case "$CSP_DO" in
     write)  will "Allow the connection to $WSS in $CSP_FILE ($CSP_VAR${CSP_NOW:+, next to: $CSP_NOW})" ;;
@@ -1058,6 +1075,9 @@ else
     esac
 fi
 [ "$n" -gt 0 ] || say "  Nothing to change."
+if [ "$BUILT_IN" = 0 ] && [ "$TAKE_OUT" = 0 ] && [ -e "$DEST" ]; then
+    note "a copy of the plugin is built into this CloudTAK ($DEST). Use only one: upload the new one, then run this script with --remove-built-in"
+fi
 
 if [ "$DRY" = 1 ]; then say ''; say "Dry run: nothing was changed."; exit 0; fi
 
@@ -1144,7 +1164,7 @@ if [ "$BUILD" = 1 ]; then
         undo_image
         die "CloudTAK did not build. See the messages above."
     fi
-    if [ "$UNINSTALL" = 0 ]; then
+    if [ "$BUILT_IN" = 1 ]; then
         docker run --rm --entrypoint grep "$IMAGE" -rlF "$WHOAMI" /home/etl/app/dist/assets > "$TMP/bundle" 2>/dev/null </dev/null || true
         if ! has_plugin; then
             undo_image
@@ -1248,7 +1268,8 @@ if [ "$UNINSTALL" = 1 ]; then
         say "  Take $CT_URL out of $([ "$MR_DO" = env_has ] && echo "$ORIGINS_ENV (find it with: systemctl cat $UNIT)" || echo "console_origins in $MR_CONFIG") and restart MeshRelay."
     fi
     step "Done"
-    say "  The plugin is removed. Reload CloudTAK in the browser."
+    say "  The settings are gone$([ "$PLUGIN_DO" = remove ] && echo ', and so is the copy that was built in' || true)."
+    say "  If the plugin was uploaded, a CloudTAK administrator deletes it under Admin, Plugins."
     exit 0
 fi
 
@@ -1264,7 +1285,12 @@ case "$MR_DO" in
     file_lacks|restart) if [ "$MR_GO" = 0 ]; then step "Still to do on the MeshRelay server"; manual_meshrelay; fi ;;
 esac
 
-step "$([ "$READY" = 1 ] && echo 'Done' || echo 'Installed, with something still to do (see above)')"
+step "$([ "$READY" = 1 ] && echo 'Done' || echo 'Not finished: something is still to do (see above)')"
+if [ "$BUILT_IN" = 0 ]; then
+    say "  If you have not done so: a CloudTAK administrator uploads"
+    say "  meshrelay-<version>.tar.gz under Admin, Plugins. Each dispatcher then loads"
+    say "  it once per device under Settings, Plugins."
+fi
 say "  For dispatchers: reload $CT_URL, open MeshRelay in the menu, check the"
 say "  address ($MR_URL), press Go on duty and sign in."
 if [ -n "$PORTAL_OVERLAY" ]; then

@@ -330,3 +330,15 @@ html[data-bs-theme='light'] .meshrelay { --mr-accent2: #1F6FEB; --mr-red2: #DC26
 .mr-popup-row { color: var(--mr-text2); }
 .mr-popup-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; min-width: 220px; }
 .mr-popup-actions .mr-mini { border-radius: 999px; min-height: 28px; }
+
+/* The logo is dark and muted; lifted so it reads at 20 pixels on a dark panel */
+.mr-logo { filter: brightness(1.6) saturate(1.25); }
+
+/* The page's frame, as CloudTAK's own menu pages have it */
+.mr-page-head { min-height: 34px; }
+.mr-page-sheet { height: calc((100dvh - 2rem - 2 * var(--status-bar-height, 0px)) * var(--tblr-modal-sheet, 1)); }
+.mr-page-end { height: calc(env(safe-area-inset-bottom, 0px) + 32px); }
+
+/* Diagnostics: lines to copy into a server's settings */
+.meshrelay .mr-setting { display: flex; gap: 6px; align-items: flex-start; margin: 4px 0; }
+.meshrelay .mr-setting code { flex: 1; min-width: 0; overflow-wrap: anywhere; user-select: text; padding: 4px 6px; }

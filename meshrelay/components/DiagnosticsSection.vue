@@ -36,9 +36,9 @@
                 <button
                     class='btn btn-sm btn-outline-secondary'
                     :disabled='!state.rows.length || state.running'
-                    @click='copy'
+                    @click='copy(resultsAsText())'
                 >
-                    {{ copied ? 'Copied' : 'Copy results' }}
+                    {{ copied.startsWith('MeshRelay sign-in test') ? 'Copied' : 'Copy results' }}
                 </button>
             </div>
 
@@ -66,6 +66,37 @@
             </div>
 
             <div
+                v-for='fix in state.fixes'
+                :key='fix.title'
+                class='mr-notice mt-2'
+            >
+                <strong>{{ fix.title }}</strong>
+                <div>{{ fix.how }}</div>
+                <div
+                    v-for='line in fix.lines'
+                    :key='line'
+                    class='mr-setting'
+                >
+                    <code>{{ line }}</code>
+                    <button
+                        type='button'
+                        class='mr-mini'
+                        :aria-label='`Copy ${line}`'
+                        @click='copy(line)'
+                    >
+                        {{ copied === line ? 'Copied' : 'Copy' }}
+                    </button>
+                </div>
+                <div>{{ fix.after }}</div>
+                <div
+                    v-if='fix.warning'
+                    class='mt-1'
+                >
+                    <strong>{{ fix.warning }}</strong>
+                </div>
+            </div>
+
+            <div
                 v-if='state.finishedAt'
                 class='text-muted small mt-2'
             >
@@ -83,7 +114,7 @@ import { onDuty } from '../lib/session.ts';
 import type { Result } from '../lib/checks.ts';
 
 const error = ref('');
-const copied = ref(false);
+const copied = ref('');
 
 const badge: Record<Result, string> = {
     'OK': 'bg-green-lt',
@@ -116,12 +147,12 @@ function openSignIn(): void {
     }
 }
 
-async function copy(): Promise<void> {
+async function copy(text: string): Promise<void> {
     error.value = '';
     try {
-        await navigator.clipboard.writeText(resultsAsText());
-        copied.value = true;
-        setTimeout(() => { copied.value = false; }, 2000);
+        await navigator.clipboard.writeText(text);
+        copied.value = text;
+        setTimeout(() => { copied.value = ''; }, 2000);
     } catch (err) {
         error.value = `Could not copy: ${message(err)}`;
     }

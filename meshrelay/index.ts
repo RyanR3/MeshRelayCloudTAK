@@ -3,14 +3,15 @@
 import { h, render } from 'vue';
 import type { App } from 'vue';
 import type { PluginAPI, PluginInstance } from '../../plugin.ts';
-import { useAppStore } from '../../src/stores/app.ts';
-import { useFloatStore } from '../../src/stores/float.ts';
 import MeshRelayIcon from './components/MeshRelayIcon.vue';
 import MeshRelayPanel from './components/MeshRelayPanel.vue';
 import TalkPane from './components/TalkPane.vue';
 import { forgetAll, onAir, onDuty } from './lib/session.ts';
 import { stopWaiting } from './lib/signin.ts';
-import { bodycamWindow, logWindow, map, talkWindow } from './lib/host.ts';
+import { loadShared, shareAddress } from './lib/server.ts';
+import { addStyles, removeStyles } from './lib/styles.ts';
+import { connectCloudTAK, isPhoneLayout, renameWindow } from './lib/cloudtak.ts';
+import { bodycamWindow, logWindow, map, plugin, talkWindow } from './lib/host.ts';
 import BodycamPane from './components/BodycamPane.vue';
 import BodycamTools from './components/BodycamTools.vue';
 import RadioLog from './components/RadioLog.vue';
@@ -23,7 +24,6 @@ import EmergencyAlert from './components/EmergencyAlert.vue';
 import { MeshRelayContacts } from './lib/contacts.ts';
 import { openEmergencies } from './lib/emergency-view.ts';
 import { UnitsOnMap } from './lib/units-map.ts';
-import './style.css';
 
 const MENU_KEY = 'plugin-meshrelay';
 const CONTROL_KEY = 'plugin-meshrelay-talk';
@@ -45,6 +45,9 @@ export default class MeshRelayPlugin implements PluginInstance {
 
     static async install(app: App, api: PluginAPI): Promise<MeshRelayPlugin> {
         void app;
+        connectCloudTAK(api);
+        // Loaded again in this page: the route still leads to the copy that was unloaded
+        if (api.router.hasRoute(ROUTE_NAME)) api.router.removeRoute(ROUTE_NAME);
         api.routes.add(
             { path: 'meshrelay', name: ROUTE_NAME, component: MeshRelayPanel },
             'home-menu'
@@ -54,6 +57,10 @@ export default class MeshRelayPlugin implements PluginInstance {
     }
 
     async enable(): Promise<void> {
+        addStyles();
+        plugin.on = true;
+        plugin.shareAddress = () => shareAddress(this.api);
+        void loadShared(this.api, () => !onDuty.value);
         talkWindow.open = () => {
             if (this.api.float.has(PANE_ID)) return;
             this.api.float.add({ uid: PANE_ID, name: 'MeshRelay', component: TalkPane, ...openingBox('talk') });
@@ -84,13 +91,10 @@ export default class MeshRelayPlugin implements PluginInstance {
 
         bodycamWindow.isOpen = () => this.api.float.has(BODYCAM_PANE_ID);
         bodycamWindow.close = () => this.api.float.remove(BODYCAM_PANE_ID);
-        bodycamWindow.coversAll = () => useAppStore(this.api.pinia).isMobileDetected;
+        bodycamWindow.coversAll = () => isPhoneLayout();
         bodycamWindow.open = (title) => {
-            const pane = useFloatStore(this.api.pinia).panes.get(BODYCAM_PANE_ID);
-            if (pane) {
-                pane.name = title;
-                return;
-            }
+            if (renameWindow(BODYCAM_PANE_ID, title)) return;
+            // An open one is replaced in place, and its view stays
             this.api.float.add({
                 uid: BODYCAM_PANE_ID,
                 name: title,
@@ -140,6 +144,7 @@ export default class MeshRelayPlugin implements PluginInstance {
 
     // CloudTAK also calls this once at start-up, before enable()
     async disable(): Promise<void> {
+        plugin.on = false;
         stopWaiting();
         forgetAll();
         this.leaveBodycams?.();
@@ -157,5 +162,6 @@ export default class MeshRelayPlugin implements PluginInstance {
         logWindow.close();
         this.api.menu.remove(MENU_KEY);
         this.api.controls.remove(CONTROL_KEY);
+        removeStyles();
     }
 }

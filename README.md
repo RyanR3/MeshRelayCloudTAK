@@ -30,46 +30,31 @@ More: [transmitting](screenshots/transmit.png), [contacts](screenshots/contacts.
 ## Requirements
 
 - **MeshRelay Server v4.26.0 or later.**
-- **CloudTAK v14.10.0 or later.** The plugin was built and checked against v14.10.0. It uses parts of CloudTAK that can change, so a later version may not build.
+- **CloudTAK v14.10.0 or later.** Tested with v14.10.0, v14.21.12 and v14.24.0.
 - **HTTPS on both, under the same registered domain**, for example `map.example.com` and `meshrelay.example.com`. MeshRelay's sign-in cookie is not sent to a page on another domain.
-- **Chrome or Edge on a computer.** Tested in Chrome. Safari, Firefox and phone-size screens have not been tested.
+- **Chrome or Edge on a computer.** Tested in Chrome. Not supported in CloudTAK's iOS, Android and desktop apps.
 - **A MeshRelay account that may use the console:** dispatcher, agency admin or super admin.
 
 Minimum CloudTAK: v14.10.0
 
 The examples below use `https://map.example.com` for CloudTAK and `https://meshrelay.example.com` for MeshRelay. Use your own addresses.
 
-## Quick install
+## Install
 
-On the machine that runs CloudTAK in Docker:
+1. **Download** `meshrelay-<version>.tar.gz` from the [latest release](https://github.com/RyanR3/MeshRelayCloudTAK/releases/latest). Do not unpack it.
+2. **Upload it** as a CloudTAK administrator, under **Admin → Plugins**.
+3. **Make the [two settings](#the-two-settings)** on the servers, once.
+4. **Load it.** Each user opens **Settings → Plugins** in CloudTAK, clicks **meshrelay** and confirms with **Load**, once per device.
 
-```sh
-git clone --depth 1 https://github.com/RyanR3/MeshRelayCloudTAK.git
-sudo bash MeshRelayCloudTAK/setup.sh
-```
+**MeshRelay** then appears in the main menu. CloudTAK is not rebuilt. After you reload the page, open MeshRelay from the menu again.
 
-The script finds CloudTAK, asks for the two addresses, shows what it will do and asks before it changes anything. It then copies the plugin, allows the connection in CloudTAK's security policy and rebuilds CloudTAK. The build takes several minutes. CloudTAK keeps running until the new version is ready, and stays as it was if the build fails.
+### TAK Portal Marketplace
 
-It works with CloudTAK built from its source folder with Docker Compose, also when [infra-TAK](https://github.com/takwerx/infra-TAK) installed it. There it puts the setting in `docker-compose.custom.yml`, the file infra-TAK leaves to you.
+If your TAK Portal lists MeshRelay in its CloudTAK Plugin Marketplace, install it there instead of steps 1 and 2. Steps 3 and 4 stay the same.
 
-**MeshRelay must also allow CloudTAK's address.** If MeshRelay runs on the same machine as a service, the script offers to do it, as a separate question:
+## The two settings
 
-> **Allow only an address you control.** CloudTAK, and every plugin installed in it, can then act as the MeshRelay dispatcher who is signed in to that browser, including talking on the radio.
-
-It restarts MeshRelay for this, which stops radio traffic for a few seconds. If MeshRelay runs on another machine, the script shows the line to add there (step 1 of the manual install).
-
-| Option | |
-|---|---|
-| `--dry-run` | Only show what would be done |
-| `--yes` | Do not ask. Does not change MeshRelay |
-| `--allow-console` | Answer yes to the MeshRelay question |
-| `--cloudtak-dir DIR` | CloudTAK's folder, if the script does not find it |
-| `--cloudtak-url URL`, `--meshrelay-url URL` | The two addresses |
-| `--uninstall` | Remove the plugin and the settings the script made, and rebuild CloudTAK |
-
-To update, run `git pull` in `MeshRelayCloudTAK` and run the script again. It keeps a copy of every file it changes in `/var/backups/meshrelay-cloudtak`, and the CloudTAK image from before the build as `before-meshrelay`.
-
-## Manual install
+They are different for every site, so no installer can bring them along. If something is missing, **Diagnostics** at the bottom of the MeshRelay panel shows the exact lines with your addresses, ready to copy.
 
 ### 1. Allow CloudTAK on the MeshRelay server
 
@@ -85,39 +70,13 @@ or in its environment, which is used instead of the file when it is set:
 MESHRELAY_CONSOLE_ORIGINS=https://map.example.com
 ```
 
-Give the exact address: `https`, no path, no `/` at the end, no wildcard. Restart MeshRelay.
+Give the exact address: `https`, no path, no `/` at the end, no wildcard. Then restart MeshRelay. That stops radio traffic for a few seconds.
 
 > **List only an address you control.** CloudTAK, and every plugin installed in it, can then act as the MeshRelay dispatcher who is signed in to that browser, including talking on the radio.
 
 A reverse proxy in front of MeshRelay must pass WebSockets on `/ws/dispatch` and `/api/dispatch/bodycam/stream`, and must leave the `Origin` header as it is.
 
-### 2. Copy the plugin into CloudTAK
-
-From the folder that holds your CloudTAK source:
-
-```sh
-git clone https://github.com/RyanR3/MeshRelayCloudTAK.git
-cp -R MeshRelayCloudTAK/meshrelay CloudTAK/app/plugins/meshrelay
-```
-
-You should now have `CloudTAK/app/plugins/meshrelay/index.ts`.
-
-CloudTAK's `WEB_PLUGINS` build setting does not work with this repository, because it expects the plugin at the top level and here it is in the `meshrelay` folder. Copy it as shown.
-
-### 3. Let Docker see the plugin
-
-CloudTAK's `.dockerignore` leaves plugin folders out of the build. Docker uses a file named `Dockerfile.dockerignore` instead when there is one, so put the exception there and leave CloudTAK's own file unchanged. A changed file of CloudTAK's can stop its updates.
-
-In the CloudTAK folder:
-
-```sh
-[ -f Dockerfile.dockerignore ] || cp .dockerignore Dockerfile.dockerignore
-printf '\n!app/plugins/meshrelay\n' >> Dockerfile.dockerignore
-```
-
-The line must come after `app/plugins/*`. After a CloudTAK update that changes `.dockerignore`, make the copy again.
-
-### 4. Allow the connection to MeshRelay
+### 2. Allow the connection in CloudTAK
 
 CloudTAK's security policy blocks WebSockets to other hosts. In the CloudTAK folder, create `docker-compose.override.yml`, or add to it if you have one:
 
@@ -128,40 +87,68 @@ services:
       NGINX_CSP_CONNECT_SRC: "wss://meshrelay.example.com"
 ```
 
-- If you already set `NGINX_CSP_CONNECT_SRC`, add the address to your existing value, separated by a comma: `"https://tiles.example.com,wss://meshrelay.example.com"`. Only one value is used, so two files that both set it do not add up.
-- Docker Compose loads `docker-compose.override.yml` by itself, unless `COMPOSE_FILE` is set in `.env` or files are named with `-f`. If `COMPOSE_FILE` is set, use a file it lists, or add this one to the list. Some installs use another name, for example `docker-compose.custom.yml`; that name only works when it is listed. On infra-TAK, always use `docker-compose.custom.yml`: infra-TAK writes `docker-compose.override.yml` itself.
-- Setting the variable only in `.env` is not enough, because the `api` service gets only the variables that its compose files name.
-
-### 5. Rebuild CloudTAK
+Then recreate the container. It does not have to be built again:
 
 ```sh
-cd CloudTAK
-docker compose build api
 docker compose up -d api
-```
-
-Check that the address arrived:
-
-```sh
 docker compose exec api printenv NGINX_CSP_CONNECT_SRC
 ```
 
-Reload CloudTAK in the browser. **MeshRelay** appears in the main menu.
+The second command must show the address.
 
-To update, replace `app/plugins/meshrelay` with the new version and repeat this step. To remove the plugin, delete that folder and rebuild.
+- If you already set `NGINX_CSP_CONNECT_SRC`, add the address to your existing value, separated by a comma: `"https://tiles.example.com,wss://meshrelay.example.com"`. Only the last file that sets it counts; two files do not add up.
+- Docker Compose loads `docker-compose.override.yml` by itself, unless `COMPOSE_FILE` is set in `.env`. Then use a file it lists.
+- On [infra-TAK](https://github.com/takwerx/infra-TAK), use `docker-compose.custom.yml`. infra-TAK writes `docker-compose.override.yml` itself.
+- TAK Portal writes `docker-compose.marketplace.yml` itself, and it is loaded last. If MeshRelay stops connecting after you install another plugin there, run the check above.
+- Setting the variable only in `.env` is not enough, because the `api` service gets only the variables that its compose files name.
 
-## TAK Portal Marketplace
+### Or let the script do it
 
-If your TAK Portal lists MeshRelay in its CloudTAK Plugin Marketplace, you can install it there. Portal copies the plugin and rebuilds CloudTAK, which replaces steps 2, 3 and 5 of the manual install. Two steps stay manual, because they are different for every site:
+On the machine that runs CloudTAK in Docker:
 
-- **Step 1:** allow CloudTAK's address on the MeshRelay server (`console_origins` or `MESHRELAY_CONSOLE_ORIGINS`).
-- **Step 4:** allow the WebSocket to MeshRelay in CloudTAK's security policy, then run `docker compose up -d api`.
+```sh
+git clone --depth 1 https://github.com/RyanR3/MeshRelayCloudTAK.git
+sudo bash MeshRelayCloudTAK/setup.sh
+```
 
-Other plugins from the Marketplace can set `NGINX_CSP_CONNECT_SRC` too, in `docker-compose.marketplace.yml`, which is loaded last. If MeshRelay stops connecting after you install one, run the check in step 5. The MeshRelay address must be in the value it shows.
+It finds CloudTAK, asks for the two addresses, shows what it will do and asks before it changes anything. It makes setting 2. If MeshRelay runs on the same machine as a service, it offers to make setting 1 too, as a separate question. Otherwise it shows the line to add. It keeps a copy of every file it changes in `/var/backups/meshrelay-cloudtak`.
+
+| Option | |
+|---|---|
+| `--dry-run` | Only show what would be done |
+| `--yes` | Do not ask. Does not change MeshRelay |
+| `--allow-console` | Answer yes to the MeshRelay question |
+| `--cloudtak-dir DIR` | CloudTAK's folder, if the script does not find it |
+| `--cloudtak-url URL`, `--meshrelay-url URL` | The two addresses |
+| `--uninstall` | Take the settings away again, and a built-in copy of the plugin |
+| `--remove-built-in` | Remove a built-in copy only. See below |
+| `--built-in` | Build the plugin into CloudTAK. See below |
+
+### The address for everyone
+
+The plugin suggests `meshrelay` on your own domain. If yours is different, a CloudTAK administrator can type it in the MeshRelay panel and press **Use this address for everyone**. Users who typed another address themselves keep it. Only the address is stored.
+
+## Update
+
+Upload the new file under **Admin → Plugins**, or update it in the Marketplace. The settings stay. Newer CloudTAK versions then show **Restart to update** under **Settings → Plugins**. In older ones, each user clicks the plugin there twice: once for **Unload**, once for **Load**. The plugin goes off duty meanwhile.
+
+### Coming from v1.0
+
+v1.0 was built into CloudTAK. Upload the new version as above, then remove the built-in copy, so that there is only one:
+
+```sh
+sudo bash MeshRelayCloudTAK/setup.sh --remove-built-in
+```
+
+This builds CloudTAK again without it and keeps the settings.
+
+### Building it into CloudTAK
+
+You can still build the plugin into CloudTAK. Every user then has it without loading it, but CloudTAK must be built again for each update of either one, and there is no address for everyone. `sudo bash setup.sh --built-in` does it. By hand: copy the `meshrelay` folder to `app/plugins/meshrelay`, add `!app/plugins/meshrelay` at the end of a copy of `.dockerignore` named `Dockerfile.dockerignore`, and build the `api` service.
 
 ## Using it
 
-1. Open **MeshRelay** in CloudTAK's menu and check the server address. The plugin suggests `meshrelay` on your own domain.
+1. Open **MeshRelay** in CloudTAK's menu and check the server address.
 2. Press **Go on duty** and allow the microphone.
 3. If you are not signed in to MeshRelay yet, press **Sign in to MeshRelay** for single sign-on, or **With a password** for a MeshRelay account. A small window opens. The plugin checks every two seconds and closes the window when you are signed in. Press **Go on duty** again if it does not start by itself.
 4. Click a channel, then hold **Hold to talk** or the Space bar.
@@ -182,7 +169,7 @@ Pop-ups must be allowed for the CloudTAK address. The plugin uses the MeshRelay 
 
 ## Safety
 
-- The plugin never transmits by itself. It needs a press, and stops when you let go, close the talk window or lose the connection.
+- The plugin never transmits by itself. It needs a press, and stops when you let go, close the talk window, switch to another window or tab, lose the network or the connection, when the computer sleeps, and when the plugin is unloaded.
 - The light and timer in the talk window show when you are on the air. The MeshRelay button at the left of the map gets a red ring.
 - Emergencies are only acknowledged by a click.
 - Browsers can sleep, lose the network or block sound. Do not make this your only way to receive an emergency.
@@ -194,15 +181,31 @@ Open **Diagnostics** at the bottom of the MeshRelay panel and press **Run test**
 
 | What you see | What to do |
 |---|---|
-| The browser console says that connecting to `wss://...` violates the Content Security Policy | Do step 4, then recreate the `api` container. Check that the address is exactly your MeshRelay host. |
-| `setup.sh` stops and says that a file cannot be changed safely | Nothing was changed. Add the value it shows to that file yourself, then run the script again. |
+| Diagnostics shows a setting to make | Copy the line to the server it names, then restart or recreate what it says. |
 | "Failed to fetch" for the identity check | You are not signed in to MeshRelay, or CloudTAK's address is not in `console_origins`. The browser can't tell which. Sign in first, then check the list and the MeshRelay log. |
 | Signing in works, but the plugin still says you are signed out | The two addresses are probably not under the same registered domain, or the browser blocks the cookie. |
-| "Recordings are not available on this server." | Update MeshRelay Server to v4.26.0 or later. |
-| "This MeshRelay server is too old for body cam in CloudTAK" | Update MeshRelay Server to v4.26.0 or later. |
-| MeshRelay is not in the menu after the build | The folder was left out of the image. Check step 3 and that `app/plugins/meshrelay/index.ts` exists. |
-| The build fails on files that start with `._` | macOS made them while copying. Run `find app/plugins/meshrelay -name '._*' -delete`. |
-| The old version still shows after an update | Close every CloudTAK tab and open it again. |
+| "This MeshRelay server is too old", or recordings or body cam are not available | Update MeshRelay Server to v4.26.0 or later. |
+| **MeshRelay** is not in the menu | Load it under **Settings → Plugins**. Each device needs that once. |
+| "MeshRelay is not running" | The plugin was unloaded or CloudTAK is still starting. Load it under **Settings → Plugins**. |
+| `setup.sh` stops and says that a file cannot be changed safely | Nothing was changed. Add the value it shows to that file yourself, then run the script again. |
+
+## Not tested
+
+- Firefox, Safari and phones. On a phone-size screen the pages open, but the plugin was made for a computer.
+- Screen readers. All controls are ordinary buttons and fields, but nobody has tried it.
+- Several plugins that change CloudTAK's Contacts page at the same time.
+
+## Building the file
+
+`meshrelay-<version>.tar.gz` holds `manifest.json` and one `index.js`. To build it yourself you need Node.js 24 or later and the CloudTAK source of the oldest supported version:
+
+```sh
+git clone --depth 1 --branch v14.10.0 https://github.com/dfpc-coe/CloudTAK.git
+(cd CloudTAK/app && npm ci)
+CLOUDTAK_DIR=$PWD/CloudTAK node MeshRelayCloudTAK/scripts/bundle.mjs
+```
+
+The file is then in `MeshRelayCloudTAK/dist`.
 
 ## Licence
 

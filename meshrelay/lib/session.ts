@@ -8,7 +8,9 @@
 import { computed, reactive, readonly } from 'vue';
 import { AudioEngine, audioSupported } from './audio.ts';
 import { WS_PATH } from './paths.ts';
-import { address, consoleQuery, load, save, serverOrigin, whoAmI } from './server.ts';
+import { isNativeApp } from './cloudtak.ts';
+import { plugin } from './host.ts';
+import { OLDEST_TEXT, address, consoleQuery, load, save, serverOrigin, whoAmI } from './server.ts';
 import type { Me } from './server.ts';
 import {
     allCallKey, canTalk, channelKey, isBridge, microphoneFrame, parseFrame,
@@ -33,6 +35,7 @@ const GRANT_TIMEOUT_MS = 2000;
 const ANSWER_TIMEOUT_MS = 1500;
 const DIRECT_TIMEOUT_MS = 3000;
 const MIC_SILENT_MS = 1000; // no samples at all, not quiet speech
+const ASLEEP_MS = 3000; // samples or timers this far apart: the computer slept
 const MAX_UNSENT_BYTES = 6000; // about 1.5 s of audio stuck in the browser
 const MAX_HELD_PACKETS = 15; // speech kept while the grant is on its way
 const SERVER_SILENT_MS = 10000; // an update comes every 2 s
@@ -140,6 +143,8 @@ type Press = {
     startedAt: number;
     granted: boolean;
     lastSampleAt: number;
+    /** By the wall clock, which goes on while the computer sleeps */
+    checkedAt: number;
     held: Uint8Array[];
     sent: number;
     /** The button is up; the last packets are on their way */
@@ -256,6 +261,11 @@ export const unitOfMarker = (uid: string) => (uid ? store.units.find((u) => u.ta
 /** Call from a click: it is what lets the browser play sound */
 export function goOnDuty(): void {
     if (store.status !== 'off' && store.status !== 'superseded') return;
+    if (!plugin.on) return; // a page that is still open after the plugin was unloaded
+    if (isNativeApp()) {
+        store.reason = 'MeshRelay is not supported in the CloudTAK app on this device. Open CloudTAK in Chrome or Edge on a computer.';
+        return;
+    }
     let origin: string;
     try {
         origin = serverOrigin();
@@ -291,6 +301,8 @@ export function goOnDuty(): void {
     window.addEventListener('pointerdown', resumeSound, true); // a click anywhere lets a held-back sound start
     window.addEventListener('blur', onLeave);
     window.addEventListener('pagehide', onLeave);
+    window.addEventListener('offline', onOffline);
+    document.addEventListener('freeze', onLeave);
     document.addEventListener('visibilitychange', onVisibility);
 
     failures = 0;
@@ -325,6 +337,8 @@ function shutDown(): void {
     clearInterval(ticker);
     window.removeEventListener('blur', onLeave);
     window.removeEventListener('pagehide', onLeave);
+    window.removeEventListener('offline', onOffline);
+    document.removeEventListener('freeze', onLeave);
     document.removeEventListener('visibilitychange', onVisibility);
     stopReplay();
     forgetRecordings();
@@ -336,6 +350,7 @@ function shutDown(): void {
 }
 
 const onLeave = () => { void unkey(); };
+const onOffline = () => { void unkey('The network was lost while you were talking.'); };
 const onVisibility = () => { if (document.hidden) onLeave(); };
 
 export async function openMicrophone(): Promise<void> {
@@ -417,7 +432,7 @@ async function connect(origin: string): Promise<void> {
         store.status = 'sign-in';
         store.reason = who.kind === 'signed-out'
             ? 'Sign in to MeshRelay to go on duty.'
-            : 'Sign in to MeshRelay to go on duty. If you are signed in already, the address may be wrong, or this page is not on the server\'s list.';
+            : 'Sign in to MeshRelay to go on duty. If you are signed in already, the address may be wrong, this page is not on the server\'s list, or the server is older than ' + OLDEST_TEXT + '. Diagnostics below shows what to set.';
         return;
     }
     if (who.kind !== 'ok') return retryLater(who.kind === 'error' ? who.why : 'MeshRelay cannot be reached, or you were signed out.');
@@ -940,7 +955,7 @@ export function key(): void {
     if (now() < pauseUntil) return; // the limit's own text says to wait
 
     if (store.replaying) stopReplay(); // it must not go out over the microphone
-    const mine: Press = { startedAt: now(), granted: false, lastSampleAt: now(), held: [], sent: 0, ending: false };
+    const mine: Press = { startedAt: now(), granted: false, lastSampleAt: now(), checkedAt: Date.now(), held: [], sent: 0, ending: false };
     try {
         // The server only takes audio after "down", so nothing is sent before it
         engine.startCapture(
@@ -1015,8 +1030,13 @@ function sendPacket(opus: Uint8Array): void {
 
 /** Checked four times a second and at every packet, so neither can stall it alone */
 function watchPress(mine: Press, t: number): void {
+    const before = mine.checkedAt;
+    mine.checkedAt = Date.now();
     store.txSeconds = Math.floor((t - mine.startedAt) / 1000);
-    if (t - mine.startedAt >= MAX_KEY_MS) {
+    if (mine.checkedAt - before > ASLEEP_MS) {
+        // Whoever held the button may have let go meanwhile, unnoticed
+        void unkey('Stopped because the computer or the page was asleep. Press again.');
+    } else if (t - mine.startedAt >= MAX_KEY_MS) {
         pauseUntil = t + PAUSE_AFTER_LIMIT_MS;
         void unkey(limitText());
     } else if (!mine.granted && store.tx === 'asking' && t - mine.startedAt > GRANT_TIMEOUT_MS) {

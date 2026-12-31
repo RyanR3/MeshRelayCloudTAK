@@ -1,4 +1,5 @@
 // What the views need from CloudTAK. index.ts, which has the plugin API, fills this in.
+import { reactive } from 'vue';
 
 export type ShowOptions = {
     /** Opens the popup of this unit's dot, if it has one */
@@ -8,6 +9,13 @@ export type ShowOptions = {
     /** The page is covered down to here: centre in what is below */
     coveredTo?: number;
 };
+
+/** Off before CloudTAK's map is ready, and after the plugin was switched off or unloaded */
+export const plugin = reactive({
+    on: false,
+    /** Puts the address in the field in place for everyone. Throws when CloudTAK refuses */
+    shareAddress: async () => {},
+});
 
 export const talkWindow = {
     open: () => {},

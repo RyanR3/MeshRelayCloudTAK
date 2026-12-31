@@ -1,0 +1,45 @@
+name: Bundle
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest supported CloudTAK, whose tools also build the release, and a recent one
+        cloudtak: [v14.10.0, v14.24.0]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: dfpc-coe/CloudTAK
+          ref: ${{ matrix.cloudtak }}
+          path: cloudtak
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - run: npm ci
+        working-directory: cloudtak/app
+      - name: Lint and check types against CloudTAK
+        working-directory: cloudtak/app
+        run: |
+          cp -R "$GITHUB_WORKSPACE/meshrelay" plugins/meshrelay
+          npm run lint
+          npm run check
+      - run: node scripts/bundle.mjs
+        env:
+          CLOUDTAK_DIR: cloudtak
+      - uses: actions/upload-artifact@v4
+        if: matrix.cloudtak == 'v14.10.0'
+        with:
+          name: meshrelay-bundle
+          path: dist/*.tar.gz

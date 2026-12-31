@@ -1,6 +1,15 @@
 <template>
-    <MenuTemplate name='MeshRelay'>
-        <div class='meshrelay py-2'>
+    <MenuPage name='MeshRelay'>
+        <div
+            v-if='!plugin.on'
+            class='py-3 small'
+        >
+            MeshRelay is not running. If this stays, load it under Settings, Plugins.
+        </div>
+        <div
+            v-else
+            class='meshrelay py-2'
+        >
             <button
                 v-if='openEmergencies.length'
                 type='button'
@@ -25,6 +34,7 @@
                     v-if='state.status === "off" || state.status === "superseded"'
                     type='button'
                     class='btn btn-sm btn-primary'
+                    :disabled='native'
                     @click='start'
                 >
                     {{ state.status === 'off' ? 'Go on duty' : 'Take over here' }}
@@ -46,6 +56,13 @@
                 role='status'
             >
                 {{ error || state.reason }}
+            </div>
+            <div
+                v-if='state.me && isTooOld(state.me.version)'
+                class='mr-notice mb-2'
+                role='status'
+            >
+                This MeshRelay server ({{ state.me.version }}) is too old for CloudTAK. Parts of this will not work until it is updated to {{ OLDEST_TEXT }} or later.
             </div>
             <div
                 v-if='state.notice'
@@ -102,6 +119,28 @@
                     spellcheck='false'
                     placeholder='https://meshrelay.example.org'
                 >
+                <div
+                    v-if='maySetShared'
+                    class='d-flex align-items-center gap-2 mb-2'
+                >
+                    <button
+                        type='button'
+                        class='mr-mini'
+                        @click='share'
+                    >
+                        Use this address for everyone
+                    </button>
+                    <span
+                        class='mr-hint'
+                        role='status'
+                    >{{ shared || (sharedAddress ? `Now: ${sharedAddress}` : 'Not set yet') }}</span>
+                </div>
+                <p
+                    v-if='native'
+                    class='mr-notice'
+                >
+                    MeshRelay is not supported in the CloudTAK app on this device. Open CloudTAK in Chrome or Edge on a computer.
+                </p>
                 <p class='text-muted small'>
                     On duty you hear your channels while you work on the map. The browser asks for the microphone; it is
                     only used while you hold the talk button. MeshRelay Command can stay open beside this.
@@ -160,25 +199,28 @@
 
             <DiagnosticsSection class='mt-3' />
         </div>
-    </MenuTemplate>
+    </MenuPage>
 </template>
 
 <script setup lang='ts'>
 import { computed, ref } from 'vue';
-import MenuTemplate from '../../../src/components/CloudTAK/util/MenuTemplate.vue';
+import MenuPage from './MenuPage.vue';
 import ChannelList from './ChannelList.vue';
 import UnitList from './UnitList.vue';
 import DiagnosticsSection from './DiagnosticsSection.vue';
 import { openEmergencies, showEmergencies } from '../lib/emergency-view.ts';
 import { state, onAir, agencyName, goOnDuty, goOffDuty, retryNow } from '../lib/session.ts';
-import { address, signInUrl, passwordSignInUrl } from '../lib/server.ts';
+import { OLDEST_TEXT, address, isTooOld, maySetShared, sharedAddress, signInUrl, passwordSignInUrl } from '../lib/server.ts';
+import { isNativeApp } from '../lib/cloudtak.ts';
 import { signIn, stopWaiting, waitingForSignIn } from '../lib/signin.ts';
 import { plural, statusTexts } from '../lib/texts.ts';
 import { unreadCount } from '../lib/messages.ts';
 import { radioLog } from '../lib/radio-log.ts';
-import { logWindow, talkWindow } from '../lib/host.ts';
+import { logWindow, plugin, talkWindow } from '../lib/host.ts';
 
 const error = ref('');
+const shared = ref('');
+const native = isNativeApp();
 const tab = ref<'channels' | 'units'>('channels');
 
 const agencies = computed(() => {
@@ -191,6 +233,17 @@ function start(): void {
     goOnDuty();
     // On a small screen the talk window covers everything, so leave it to the button
     if (state.status === 'connecting' && window.innerWidth >= 768) talkWindow.open();
+}
+
+async function share(): Promise<void> {
+    error.value = '';
+    shared.value = '';
+    try {
+        await plugin.shareAddress();
+        shared.value = 'Saved for everyone';
+    } catch (err) {
+        error.value = err instanceof Error ? err.message : String(err);
+    }
 }
 
 function stop(): void {

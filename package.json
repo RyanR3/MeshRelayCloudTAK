@@ -1,13 +1,17 @@
 {
   "name": "cloudtak-plugin-meshrelay",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "private": true,
   "description": "MeshRelay dispatch console inside CloudTAK: push to talk, units on the map, emergencies, body cams, radio log and messages",
   "license": "AGPL-3.0-only",
   "author": "Ryan Fridlich",
+  "homepage": "https://github.com/RyanR3/MeshRelayCloudTAK",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/RyanR3/MeshRelayCloudTAK.git"
+  },
+  "scripts": {
+    "bundle": "node scripts/bundle.mjs"
   },
   "cloudtak": {
     "minVersion": "14.10.0"

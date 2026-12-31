@@ -9,15 +9,12 @@ import { effectScope, h, ref, render, shallowRef, watch, watchEffect } from 'vue
 import type { EffectScope } from 'vue';
 import { LngLatBounds, Marker, Popup } from 'maplibre-gl';
 import type { PluginAPI } from '../../../plugin.ts';
-import { db } from '../../../src/database.ts';
-import OverlayManager from '../../../src/base/overlay.ts';
-import { useMapStore } from '../../../src/stores/map.ts';
-import { FeatureVisibility, GENERAL_SOURCE_ID } from '../../../src/stores/modules/feature-visibility.ts';
-import { DrawToolMode } from '../../../src/stores/modules/draw.ts';
 import BodycamIcon from '../components/BodycamIcon.vue';
 import UnitPopup from '../components/UnitPopup.vue';
 import { openBodycam } from './bodycam.ts';
+import { isDrawing } from './cloudtak.ts';
 import { emergencyKey } from './emergencies.ts';
+import { MarkerWatch, hiddenMarkers } from './marker-watch.ts';
 import { state } from './session.ts';
 import { load, save } from './server.ts';
 import { agencyColor } from './texts.ts';
@@ -45,16 +42,18 @@ export class UnitsOnMap {
     private readonly scope: EffectScope = effectScope(true);
     private readonly dots = new Map<string, Dot>();
     private readonly shown = shallowRef<Unit[]>([]);
-    private checks = 0;
-    /** UIDs of units that CloudTAK shows itself */
-    private taken = new Set<string>();
+    private readonly markers: MarkerWatch;
 
     constructor(api: PluginAPI) {
         this.api = api;
+        this.markers = new MarkerWatch(api);
         this.scope.run(() => {
             watch(
-                () => (state.status === 'on' ? state.units.filter((u) => hasPosition(u as Unit) && (showOnMap.value || inEmergency(u as Unit))) : []),
-                (units) => void this.choose(units as Unit[]),
+                [
+                    () => (state.status === 'on' ? state.units.filter((u) => hasPosition(u as Unit) && (showOnMap.value || inEmergency(u as Unit))) : []),
+                    this.markers.changes,
+                ],
+                ([units]) => this.choose(units as Unit[]),
                 { immediate: true }
             );
             watchEffect(() => this.draw());
@@ -62,8 +61,8 @@ export class UnitsOnMap {
     }
 
     stop(): void {
-        this.checks++;
         this.scope.stop();
+        this.markers.stop();
         for (const key of [...this.dots.keys()]) this.remove(key);
     }
 
@@ -85,23 +84,16 @@ export class UnitsOnMap {
     }
 
     /** Leaves out units CloudTAK already shows as a TAK marker, so nobody is on the map twice */
-    private async choose(units: Unit[]): Promise<void> {
-        const check = ++this.checks;
-        const uids = units.flatMap((u) => [u.tak?.uid, u.map_uid]).filter((uid) => uid !== undefined && uid !== '');
-        let taken = new Set<string>();
-        const layer = OverlayManager.loaded.find((overlay) => String(overlay.id) === GENERAL_SOURCE_ID);
-        if (uids.length && layer?.visible) {
-            try {
-                for (const feature of await db.feature.bulkGet(uids as string[])) {
-                    if (feature && !FeatureVisibility.isFeatureHidden(feature.id)) taken.add(feature.id);
-                }
-            } catch {
-                taken = this.taken; // CloudTAK closes its database at times; the next update asks again
-            }
-        }
-        if (check !== this.checks) return;
-        this.taken = taken;
-        this.shown.value = units.filter((u) => inEmergency(u) || !taken.has(u.tak?.uid ?? '') && !taken.has(u.map_uid ?? ''));
+    private choose(units: Unit[]): void {
+        const uidsOf = (u: Unit) => [u.tak?.uid, u.map_uid].filter((uid): uid is string => !!uid);
+        this.markers.follow(new Set(units.flatMap(uidsOf)));
+        const hidden = units.length ? hiddenMarkers(this.api) : undefined;
+        this.shown.value = units.filter((u) => {
+            if (inEmergency(u) || !hidden) return true;
+            const uids = uidsOf(u).filter((uid) => !hidden.has(uid));
+            // Not known yet: a new unit waits for that moment, one on the map stays
+            return !uids.some((uid) => this.markers.has(uid) ?? !this.dots.has(unitKey(u)));
+        });
     }
 
     private draw(): void {
@@ -111,8 +103,7 @@ export class UnitsOnMap {
         if (!units.length) return;
 
         // While CloudTAK's drawing tool is in use, clicks belong to it
-        const mode = useMapStore(this.api.pinia)._draw?.mode ?? DrawToolMode.STATIC;
-        const drawing = mode !== DrawToolMode.STATIC;
+        const drawing = isDrawing();
         for (const u of units) {
             if (!u.location) continue;
             const { marker, dot, label, cam } = this.dots.get(unitKey(u)) ?? this.add(u);

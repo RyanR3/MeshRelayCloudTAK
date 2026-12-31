@@ -1,11 +1,18 @@
 import { reactive } from 'vue';
 import { WHOAMI_PATH, WS_PATH } from './paths.ts';
-import { address, serverOrigin } from './server.ts';
-// no-inline: a data: URL would be refused by CloudTAK's script-src
-import workletFileUrl from './probe-worklet.js?url&no-inline';
+import { OLDEST_TEXT, address, isTooOld, serverOrigin } from './server.ts';
 
 export type Result = 'OK' | 'Failed' | 'Blocked' | 'Not signed in' | 'Skipped' | 'Info';
 export type Row = { name: string; result: Result; detail: string };
+
+export type Fix = {
+    title: string;
+    how: string;
+    /** To copy as they are */
+    lines: string[];
+    after: string;
+    warning?: string;
+};
 
 const TIMEOUT_MS = 8000;
 const MIC_ROW = 'Microphone test';
@@ -18,6 +25,8 @@ export const state = reactive({
     running: false,
     micRunning: false,
     finishedAt: '',
+    /** What to set, and where, for what the test found */
+    fixes: [] as Fix[],
 });
 
 function describe(err: unknown): string {
@@ -82,7 +91,37 @@ class PolicyWatch {
     }
 }
 
-type Identity = { result: Result; detail: string; consoleAllowed: boolean; skip: string };
+/** With this page's and the server's real addresses, to paste */
+const allowOnMeshRelay = (): Fix => ({
+    title: 'Allow this CloudTAK on the MeshRelay server',
+    how: 'If you are signed in to MeshRelay already, this is missing. In its config.json, or in its environment, which is used instead when it is set. Keep addresses that are there already.',
+    lines: [`"console_origins": ["${window.location.origin}"]`, `MESHRELAY_CONSOLE_ORIGINS=${window.location.origin}`],
+    after: 'Then restart MeshRelay.',
+    warning: 'Only for an address you control: CloudTAK, and every plugin in it, can then act as the MeshRelay dispatcher who is signed in to that browser, including talking on the radio.',
+});
+
+const allowInCloudTAK = (origin: string): Fix => ({
+    title: 'Allow the connection in CloudTAK\'s security policy',
+    how: 'In the environment of the api service. If the setting is there already, add the address to it after a comma.',
+    lines: [`NGINX_CSP_CONNECT_SRC=${origin.replace(/^https:/, 'wss:')}`],
+    after: 'Then recreate the api container (docker compose up -d api). It does not have to be built again.',
+});
+
+/** Whether CloudTAK's own policy stops the connection, which needs no sign-in to find out */
+async function policyStopsSocket(origin: string, watch: PolicyWatch): Promise<string> {
+    const { blocked } = await watch.during(async () => {
+        try {
+            const probe = new WebSocket(origin.replace(/^https:/, 'wss:') + WS_PATH);
+            await sleep(100);
+            probe.close();
+        } catch {
+            // the refusal is reported as an event
+        }
+    }, (uri) => uri.startsWith('wss:'));
+    return blocked;
+}
+
+type Identity = { result: Result; detail: string; consoleAllowed: boolean; skip: string; hidden?: boolean };
 
 async function checkIdentity(origin: string): Promise<Identity> {
     const started = performance.now();
@@ -126,6 +165,7 @@ async function checkIdentity(origin: string): Promise<Identity> {
                 `agency: ${facts.agency === '' ? '(none, super admin)' : show('agency')}`,
                 `role: ${show('role')}`,
                 `console_allowed: ${show('console_allowed')}`,
+                ...(isTooOld(String(facts.version ?? '')) ? [`too old for CloudTAK, update to ${OLDEST_TEXT} or later`] : []),
                 ...(facts.why ? [`why: ${show('why')}`] : []),
                 `version: ${show('version')}`,
             ].join(', ');
@@ -143,11 +183,11 @@ async function checkIdentity(origin: string): Promise<Identity> {
     } catch (err) {
         if (status) return no('Failed', `${status}, then the answer broke off: ${describe(err)}`, 'the identity check failed');
         if (err instanceof TypeError) {
-            return no('Failed', 'blocked before an answer: CORS, CSP or the sign-on redirect. Either this page\'s address '
+            return { ...no('Failed', 'blocked before an answer: CORS, CSP or the sign-on redirect. Either this page\'s address '
                 + `(${window.location.origin}) is not listed on the MeshRelay server, or there is no sign-on cookie for `
                 + 'MeshRelay yet; the browser cannot tell which. Press Sign in to MeshRelay, then run the test again. '
-                + `If it still fails, check the server's list and that it can be reached. ${describe(err)}, ${took()}`,
-            'the identity check failed');
+                + `If it still fails, check the server's list, that it can be reached, and that it is ${OLDEST_TEXT} or later. ${describe(err)}, ${took()}`,
+            'the identity check failed'), hidden: true };
         }
         return no('Failed', `no answer: ${describe(err)}, ${took()}`, 'the identity check failed');
     }
@@ -335,12 +375,6 @@ async function checkAudio(watch: PolicyWatch): Promise<void> {
             URL.revokeObjectURL(blobUrl);
             report('Audio worklet from a blob', viaBlob);
 
-            const viaFile = await watch.during(
-                () => checkWorklet(audio, workletFileUrl, 'meshrelay-probe-file'),
-                (uri) => uri.includes('probe-worklet')
-            );
-            report('Audio worklet from a CloudTAK file', viaFile);
-
             void audio.close().catch(() => undefined);
         }
     }
@@ -362,6 +396,7 @@ export async function runChecks(): Promise<void> {
 
     state.running = true;
     state.finishedAt = '';
+    state.fixes = [];
     state.rows = state.rows.filter((row) => row.name === MIC_ROW);
 
     const watch = new PolicyWatch();
@@ -370,10 +405,15 @@ export async function runChecks(): Promise<void> {
         const aboutServer = (uri: string) => uri.includes(host);
         const who = await watch.during(() => checkIdentity(origin), aboutServer);
         report('Identity', { value: [who.value.result, who.value.detail], blocked: who.blocked });
+        if (who.value.hidden) state.fixes.push(allowOnMeshRelay());
         if (who.value.consoleAllowed) {
-            report('Console socket', await watch.during(() => checkSocket(origin), aboutServer));
+            const socket = await watch.during(() => checkSocket(origin), aboutServer);
+            report('Console socket', socket);
+            if (socket.blocked) state.fixes.push(allowInCloudTAK(origin));
         } else {
-            setRow('Console socket', 'Skipped', `not opened: ${who.value.skip}`);
+            const blocked = await policyStopsSocket(origin, watch);
+            setRow('Console socket', blocked ? 'Blocked' : 'Skipped', blocked ? `CSP: ${blocked}` : `not opened: ${who.value.skip}`);
+            if (blocked) state.fixes.push(allowInCloudTAK(origin));
         }
         setRow(MIC_PERMISSION_ROW, ...await checkMicrophonePermission());
         await checkAudio(watch);
