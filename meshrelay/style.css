@@ -1,0 +1,313 @@
+/* The look of MeshRelay Command (web/dispatch.css on the server) inside CloudTAK.
+   Text and surfaces follow CloudTAK's light or dark theme; the signal colours
+   and the talk button are Command's own. */
+
+.meshrelay {
+    --mr-text: var(--tblr-body-color);
+    --mr-text2: var(--tblr-secondary-color, #8B949E);
+    --mr-surface2: rgba(128, 140, 155, 0.1);
+    --mr-surface3: rgba(128, 140, 155, 0.2);
+    --mr-border: rgba(128, 140, 155, 0.35);
+    --mr-accent: #1F6FEB;
+    --mr-accent2: #58A6FF;
+    --mr-red: #EF4444;
+    --mr-red2: #FCA5A5;
+    --mr-green: #22C55E;
+    --mr-blue: #3B82F6;
+    --mr-yellow: #F59E0B;
+    color: var(--mr-text);
+    font-size: 13px;
+}
+
+html[data-bs-theme='light'] .meshrelay { --mr-accent2: #1F6FEB; --mr-red2: #DC2626; }
+
+.meshrelay :focus-visible { outline: 2px solid #58A6FF; outline-offset: 1px; }
+
+.meshrelay .mr-plain { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: inherit; cursor: inherit; }
+.meshrelay .mr-cut { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.meshrelay .mr-hint { color: var(--mr-text2); font-size: 11px; }
+.meshrelay .mr-empty { color: var(--mr-text2); font-size: 12px; padding: 12px; }
+.meshrelay .mr-mini {
+    background: var(--mr-surface2); color: var(--mr-text); border: 1px solid var(--mr-border); border-radius: 5px;
+    padding: 3px 8px; font-size: 11px; cursor: pointer; white-space: nowrap;
+}
+.meshrelay a.mr-mini { text-decoration: none; }
+.meshrelay .mr-mini:hover { border-color: var(--mr-accent); }
+.meshrelay .mr-mini.on { color: var(--mr-accent2); border-color: var(--mr-accent); background: rgba(31, 111, 235, 0.15); }
+.meshrelay .mr-title {
+    display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; font-size: 11px; font-weight: 700;
+    color: var(--mr-text2); text-transform: uppercase; letter-spacing: 0.7px; border-bottom: 1px solid var(--mr-border);
+}
+
+/* Header */
+.meshrelay .mr-pill { font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 12px; white-space: nowrap; }
+.meshrelay .mr-pill.on { background: rgba(34, 197, 94, 0.15); color: var(--mr-green); }
+.meshrelay .mr-pill.wait { background: rgba(245, 158, 11, 0.15); color: var(--mr-yellow); }
+.meshrelay .mr-pill.off { background: rgba(239, 68, 68, 0.15); color: var(--mr-red); }
+.meshrelay .mr-pill.idle { background: var(--mr-surface3); color: var(--mr-text2); }
+
+/* Channels and units */
+.meshrelay .mr-tabs { display: flex; border-bottom: 1px solid var(--mr-border); margin-bottom: 10px; }
+.meshrelay .mr-tab {
+    flex: 1; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--mr-text2); padding: 9px 0;
+    font-weight: 600; font-size: 12px;
+}
+.meshrelay .mr-tab.active { color: var(--mr-text); border-bottom-color: var(--mr-accent); }
+.meshrelay .mr-count { background: var(--mr-surface3); border-radius: 8px; padding: 0 6px; font-size: 10px; margin-left: 4px; }
+.meshrelay .mr-tools { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.meshrelay .mr-tools label { display: flex; align-items: center; gap: 4px; color: var(--mr-text2); font-size: 11px; white-space: nowrap; }
+
+.meshrelay .mr-agency {
+    display: block; width: 100%; padding: 8px 6px 4px; background: none; border: 0; border-radius: 7px; text-align: left;
+    color: var(--mr-text2); font-size: 11px; font-weight: 700;
+}
+.meshrelay .mr-agency:hover { background: var(--mr-surface2); }
+.meshrelay .mr-agency-line { display: flex; align-items: center; gap: 6px; text-transform: uppercase; letter-spacing: 0.6px; }
+.meshrelay .mr-agency-line .count { margin-left: auto; font-weight: 500; text-transform: none; letter-spacing: 0; white-space: nowrap; }
+.meshrelay .mr-agency-more { display: block; padding-left: 37px; font-weight: 500; }
+.meshrelay .mr-swatch { width: 9px; height: 9px; border-radius: 3px; flex-shrink: 0; }
+
+.meshrelay .mr-ch {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 2px 6px; padding: 7px 8px;
+    border-radius: 7px; border: 1px solid transparent; cursor: pointer; box-shadow: inset 3px 0 0 var(--ch, transparent);
+}
+.meshrelay .mr-ch:hover { background: var(--mr-surface2); }
+.meshrelay .mr-ch.tx {
+    background: color-mix(in srgb, var(--ch) 16%, transparent);
+    border-color: color-mix(in srgb, var(--ch) 60%, transparent);
+}
+.meshrelay .mr-ch.talking { box-shadow: inset 3px 0 0 var(--mr-red); }
+.meshrelay .mr-ch-name { font-weight: 600; }
+.meshrelay .mr-kind {
+    font-size: 9px; font-weight: 700; color: var(--mr-text2); background: var(--mr-surface3); border-radius: 4px; padding: 1px 5px;
+    margin-left: 6px; text-transform: uppercase;
+}
+.meshrelay .mr-kind.listen { color: var(--mr-accent2); background: rgba(88, 166, 255, 0.12); }
+.meshrelay .mr-tx-tag { font-size: 9px; font-weight: 800; color: var(--ch); margin-left: 6px; }
+.meshrelay .mr-ch-sub { grid-column: 1 / 2; font-size: 11px; color: var(--mr-text2); }
+.meshrelay .mr-talker { color: var(--mr-red); font-weight: 600; }
+.meshrelay .mr-ch-units { font-size: 11px; color: var(--mr-text2); font-variant-numeric: tabular-nums; }
+.meshrelay .mr-mon {
+    display: grid; place-items: center; width: 28px; height: 24px; background: none; border: 1px solid var(--mr-border);
+    border-radius: 6px; opacity: 0.55; color: var(--mr-text);
+}
+.meshrelay .mr-mon.on { opacity: 1; border-color: var(--mr-blue); background: rgba(59, 130, 246, 0.2); }
+.meshrelay .mr-ch.tx .mr-mon { visibility: hidden; }
+.meshrelay .mr-ch.allcall { --ch: #FF5722; box-shadow: none; }
+.meshrelay .mr-ch.allcall .mr-ch-name { color: #F0883E; }
+.meshrelay .mr-ch.emergency { cursor: default; }
+.meshrelay .mr-ch.emergency .mr-ch-name { color: #F87171; }
+.meshrelay .mr-ch.emergency.talking { background: rgba(239, 68, 68, 0.12); }
+
+.meshrelay .mr-unit {
+    display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 7px 6px;
+    border-radius: 7px; cursor: pointer;
+}
+.meshrelay .mr-unit:hover { background: var(--mr-surface2); }
+.meshrelay .mr-unit.target { box-shadow: inset 3px 0 0 var(--mr-accent2); background: rgba(31, 111, 235, 0.08); }
+.meshrelay .mr-unit.stale { opacity: 0.55; }
+.meshrelay .mr-avatar {
+    width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #fff; font-size: 12px;
+}
+.meshrelay .mr-avatar.tak { border-radius: 8px; color: #0B0E14; background: #22D3EE; }
+.meshrelay .mr-unit.talking .mr-avatar { box-shadow: 0 0 0 2px var(--mr-red); }
+.meshrelay .mr-unit-name { font-weight: 600; }
+.meshrelay .mr-unit-meta { font-size: 11px; color: var(--mr-text2); }
+.meshrelay .mr-unit-right { text-align: right; font-size: 10px; color: var(--mr-text2); white-space: nowrap; }
+.meshrelay .mr-low { color: var(--mr-yellow); }
+.meshrelay .mr-status { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; border-radius: 8px; padding: 1px 6px; background: var(--mr-surface3); }
+.meshrelay .mr-status i { width: 6px; height: 6px; border-radius: 50%; }
+.meshrelay .mr-tak-tag { font-size: 9px; font-weight: 800; color: #0B0E14; background: #22D3EE; border-radius: 3px; padding: 0 4px; }
+.meshrelay .mr-section { font-size: 10px; font-weight: 700; color: var(--mr-text2); text-transform: uppercase; letter-spacing: 0.6px; padding: 10px 6px 4px; }
+
+/* Transmit. lib/scale.ts sets both to go with the window's size */
+.mr-talk { --mr-scale: 1; --mr-ptt: 150px; zoom: var(--mr-scale); }
+.meshrelay .mr-tx { padding-bottom: 12px; }
+.meshrelay .mr-tx.direct { box-shadow: inset 0 0 0 1px var(--mr-accent); }
+.meshrelay .mr-tx-head { padding: 12px 14px 4px; text-align: center; }
+.meshrelay .mr-tx-name { font-size: 18px; font-weight: 800; line-height: 1.3; }
+.meshrelay .mr-tx.direct .mr-tx-name { color: var(--mr-accent2); }
+.meshrelay .mr-tx-meta { font-size: 11px; color: var(--mr-text2); margin-top: 2px; }
+.meshrelay .mr-back { margin: 8px auto 0; display: block; background: var(--mr-surface3); color: var(--mr-text); border: 1px solid var(--mr-accent); border-radius: 5px; padding: 4px 10px; font-size: 11px; }
+.meshrelay .mr-ptt {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--mr-ptt) * 0.04);
+    width: var(--mr-ptt); height: var(--mr-ptt); padding: 0;
+    margin: 12px auto 6px; border-radius: 50%; cursor: pointer; background: radial-gradient(circle at 50% 40%, #4A1D0B, #3A1608);
+    color: #BD541C; border: 3px solid #BD541C; box-shadow: 0 0 0 6px rgba(189, 84, 28, 0.14); user-select: none;
+    -webkit-user-select: none; touch-action: none; transition: transform 0.08s;
+}
+.meshrelay .mr-ptt:active { transform: scale(0.97); }
+.meshrelay .mr-tx.direct .mr-ptt { background: radial-gradient(circle at 50% 40%, #0D2A52, #0A1F3D); color: #58A6FF; border-color: #1F6FEB; box-shadow: 0 0 0 6px rgba(31, 111, 235, 0.16); }
+.meshrelay .mr-ptt.active { background: radial-gradient(circle at 50% 40%, #7A3216, #5A2410); border-color: #FF5722; color: #FFD9C7; box-shadow: 0 0 0 8px rgba(255, 87, 34, 0.28); }
+.meshrelay .mr-tx.direct .mr-ptt.active { background: radial-gradient(circle at 50% 40%, #16427F, #0F305E); color: #DCEBFF; border-color: #58A6FF; box-shadow: 0 0 0 8px rgba(88, 166, 255, 0.28); }
+.meshrelay .mr-tx .mr-ptt.busy { background: radial-gradient(circle at 50% 40%, #78350F, #451A03); border-color: var(--mr-yellow); color: #fff; box-shadow: 0 0 0 8px rgba(245, 158, 11, 0.25); }
+.meshrelay .mr-ptt.blocked { opacity: 0.45; cursor: not-allowed; }
+.meshrelay .mr-ptt span { font-size: 11px; font-weight: 800; letter-spacing: 1px; max-width: 80%; line-height: 1.3; text-align: center; }
+.meshrelay .mr-ptt svg { width: 25%; height: 25%; flex-shrink: 0; }
+.meshrelay .mr-ptt-hint { text-align: center; color: var(--mr-text2); font-size: 11px; }
+.meshrelay .mr-ptt-hint kbd { background: var(--mr-surface3); color: inherit; border: 1px solid var(--mr-border); border-radius: 4px; padding: 0 5px; font-size: 11px; }
+.meshrelay .mr-rows { padding: 10px 14px 4px; display: flex; flex-direction: column; gap: 6px; }
+.meshrelay .mr-row { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.meshrelay .mr-row .mr-mini { margin-left: auto; }
+.meshrelay .mr-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.meshrelay .mr-dot.green { background: var(--mr-green); }
+.meshrelay .mr-dot.red { background: var(--mr-red); }
+.meshrelay .mr-dot.blue { background: var(--mr-blue); }
+.meshrelay .mr-dot.yellow { background: var(--mr-yellow); }
+.meshrelay .mr-dot.pulse { animation: mr-pulse 1s infinite; }
+@keyframes mr-pulse { 50% { opacity: 0.35; } }
+.meshrelay .mr-notice { font-size: 11px; background: rgba(31, 111, 235, 0.12); border: 1px solid rgba(88, 166, 255, 0.4); border-radius: 5px; padding: 6px 8px; }
+.meshrelay .mr-wave { display: block; width: calc(100% - 28px); height: 44px; margin: 6px 14px; background: var(--mr-surface2); border-radius: 6px; }
+.meshrelay .mr-volume { display: flex; align-items: center; gap: 8px; padding: 4px 14px 0; font-size: 11px; color: var(--mr-text2); }
+.meshrelay .mr-volume input { flex: 1; min-width: 0; accent-color: var(--mr-accent); }
+.meshrelay .mr-volume output { width: 36px; text-align: right; }
+
+/* Now Talking, Emergencies */
+.meshrelay .mr-talking { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 12px; border-bottom: 1px solid var(--mr-border) !important; cursor: pointer; }
+.meshrelay .mr-talking:hover { background: var(--mr-surface2); }
+.meshrelay .mr-talking .heard { margin-left: auto; font-size: 10px; color: var(--mr-blue); }
+.meshrelay .mr-emergencies.open { box-shadow: inset 0 0 0 1px var(--mr-red); }
+.meshrelay .mr-emergency { padding: 10px 12px; border-bottom: 1px solid var(--mr-border); }
+.meshrelay .mr-emergency.active { background: rgba(239, 68, 68, 0.12); }
+.meshrelay .mr-emergency-head { display: flex; justify-content: space-between; gap: 6px; font-weight: 700; }
+.meshrelay .mr-emergency.active .mr-emergency-head { color: var(--mr-red2); }
+.meshrelay .mr-white-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #fff; }
+.meshrelay .mr-emergency-button {
+    display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; background: #EF4444; color: #fff; border: 0;
+    border-radius: 8px; padding: 8px 14px; font-weight: 800; letter-spacing: 0.6px; animation: mr-flash 1s infinite;
+}
+@keyframes mr-flash { 50% { background: #991B1B; } }
+
+/* Body cam */
+.mr-cam-icon { vertical-align: -2px; margin-right: 4px; }
+.meshrelay .mr-mini.mr-cam-button { color: var(--mr-accent2); border-color: rgba(88, 166, 255, 0.45); }
+.mr-cam-button.dim .mr-cam-icon { opacity: 0.5; }
+.mr-bodycam { display: flex; flex-direction: column; height: 100%; }
+.mr-bodycam-video { display: block; width: 100%; flex: 1; min-height: 0; background: #000; object-fit: contain; }
+.mr-bodycam > :not(video) { zoom: var(--mr-scale, 1); }
+.mr-bodycam-state { padding: 6px 10px; font-size: 12px; color: var(--mr-text2); }
+.mr-bodycam-state.live { color: var(--mr-green); }
+.mr-bodycam-state.error { color: var(--mr-red); }
+.mr-bodycam-duck { padding: 0 10px 6px; font-size: 12px; color: var(--mr-accent2); }
+.mr-bodycam-info { padding: 0 10px 8px; font-size: 12px; color: var(--mr-text2); }
+.mr-bodycam-address { margin-top: 3px; font-family: ui-monospace, Menlo, Consolas, monospace; color: var(--mr-text); }
+
+/* Messages */
+.meshrelay .mr-count.unread { color: #fff; background: var(--mr-accent); }
+.mr-message-list { max-height: 220px; overflow-y: auto; padding: 6px 10px; display: flex; flex-direction: column; gap: 6px; }
+.mr-message { max-width: 92%; padding: 6px 9px; border-radius: 9px; font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
+.mr-message.out { align-self: flex-end; background: rgba(189, 84, 28, 0.22); border: 1px solid rgba(189, 84, 28, 0.45); }
+.mr-message.in { align-self: flex-start; background: var(--mr-surface3); border: 1px solid var(--mr-border); }
+.mr-message.in.unread { border-color: var(--mr-blue); }
+.mr-message-meta { font-size: 10px; color: var(--mr-text2); margin-bottom: 2px; }
+.mr-message-meta b, .meshrelay .mr-message-meta .mr-plain { color: var(--mr-text); font-weight: 700; }
+.meshrelay .mr-message-meta .mr-plain { cursor: pointer; }
+.mr-compose { padding: 8px 10px 10px; border-top: 1px solid var(--mr-border); display: flex; flex-direction: column; gap: 6px; }
+.meshrelay .mr-mini.mr-send { padding: 5px 12px; border-color: #BD541C; }
+.mr-unit-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 170px; margin-top: 3px; }
+
+/* Radio log */
+.mr-log { display: flex; flex-direction: column; height: 100%; }
+.meshrelay .mr-log-tabs { flex-shrink: 0; margin-bottom: 0; }
+.meshrelay .mr-log-tabs .mr-tab { flex: none; padding: 8px 14px; }
+.meshrelay .mr-log-problem { margin: 8px 10px; }
+.mr-log-table { flex: 1; min-height: 0; overflow: auto; }
+.mr-log-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--mr-border); }
+.mr-log-filters > .form-control, .mr-log-filters > .form-select { flex: 1 1 90px; width: auto; min-width: 0; }
+.mr-log-filters > input[type='date'] { flex: 0 1 140px; }
+.mr-log-filters > .form-select { flex: 2 1 150px; }
+.mr-log-filters > .mr-mini { padding: 5px 10px; }
+.meshrelay .mr-mini:disabled { opacity: 0.45; cursor: default; }
+.meshrelay .mr-log-more { padding: 6px 12px; border-bottom: 1px solid var(--mr-border); }
+.mr-log .pick { width: 28px; padding-right: 0; }
+.mr-log .pick input { display: block; margin: 0; accent-color: var(--mr-accent); cursor: pointer; }
+.mr-log table { width: 100%; border-collapse: collapse; }
+.mr-log th {
+    position: sticky; top: 0; z-index: 1; padding: 6px 12px; background: var(--tblr-bg-surface, #161B22); border-bottom: 1px solid var(--mr-border);
+    color: var(--mr-text2); font-size: 10px; text-align: left; text-transform: uppercase; letter-spacing: 0.6px;
+}
+.mr-log td { padding: 5px 12px; border-bottom: 1px solid var(--mr-border); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mr-log td.channel { max-width: 200px; overflow: hidden; text-overflow: ellipsis; color: var(--mr-text2); }
+.mr-log tr.live td { color: var(--mr-red); }
+.mr-log tr.emergency td { background: rgba(239, 68, 68, 0.12); }
+.mr-log tr.more td { border-bottom: 0; }
+.mr-log tr.transcript td { padding-top: 0; padding-bottom: 7px; white-space: normal; color: var(--mr-text2); font-size: 12px; line-height: 1.35; }
+.meshrelay .mr-log-unit { font-weight: 600; cursor: pointer; }
+.meshrelay .mr-log-unit:hover { text-decoration: underline; }
+
+/* The alert in the middle of the screen */
+.mr-alert {
+    position: fixed; top: 84px; left: 50%; transform: translateX(-50%); z-index: 9000; width: min(520px, calc(100vw - 32px));
+    max-height: calc(100vh - 120px); display: flex; flex-direction: column; background: var(--tblr-bg-surface, #161B22);
+    border: 2px solid #EF4444; border-radius: 12px; box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.25), 0 12px 40px rgba(0, 0, 0, 0.6);
+}
+.mr-alert-title {
+    display: flex; align-items: center; justify-content: center; gap: 10px; padding: 10px 14px; background: #EF4444; color: #fff;
+    font-weight: 800; letter-spacing: 1px; font-size: 14px; border-radius: 9px 9px 0 0; animation: mr-flash 1s infinite;
+}
+.mr-alert-list { overflow-y: auto; min-height: 0; }
+.mr-alert-card { padding: 12px 14px; border-bottom: 1px solid var(--mr-border); background: rgba(239, 68, 68, 0.08); }
+.mr-alert-card:last-child { border-bottom: 0; }
+.mr-alert-head { display: flex; align-items: center; gap: 4px; color: var(--mr-red2); font-weight: 700; font-size: 16px; }
+.mr-alert-unit { color: var(--mr-text); }
+.mr-alert-kind {
+    margin-left: auto; font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px; border: 1px solid rgba(239, 68, 68, 0.5);
+    border-radius: 5px; padding: 2px 6px;
+}
+.mr-alert-grid { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin-top: 8px; font-size: 12px; }
+.mr-alert-grid span:nth-child(odd) { color: var(--mr-text2); }
+.mr-alert-actions { display: flex; gap: 8px; margin-top: 10px; }
+.mr-alert-actions > * {
+    flex: 1; padding: 8px 12px; border-radius: 7px; font-size: 13px; font-weight: 700; text-align: center; text-decoration: none;
+    background: var(--mr-surface2); color: var(--mr-text); border: 1px solid var(--mr-border);
+}
+.mr-alert-actions > *:hover:not(:disabled) { border-color: var(--mr-accent2); color: var(--mr-accent2); }
+.mr-alert-actions > .mr-cam-button { color: var(--mr-accent2); border-color: rgba(88, 166, 255, 0.45); }
+.mr-alert-actions > *:disabled { color: var(--mr-text2); }
+.mr-alert-actions > .ack, .mr-alert-actions > .ack:hover:not(:disabled) { background: var(--mr-accent); border-color: var(--mr-accent); color: #fff; }
+.mr-alert-actions > .ack:hover { background: #388BFD; }
+.mr-alert-sound { padding: 8px 14px; font-size: 12px; color: #fff; background: #1F6FEB; border-radius: 0 0 9px 9px; text-align: center; }
+
+/* Contacts */
+.mr-contacts-tak { flex: 1 1 0; min-height: 40%; overflow: hidden; }
+.mr-contacts { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+.mr-contacts-list { overflow-y: auto; min-height: 0; padding: 8px; }
+
+/* Units on the map */
+.mr-marker { width: 0; height: 0; cursor: pointer; }
+.mr-marker-dot {
+    position: absolute; left: -8px; top: -8px; width: 16px; height: 16px; border-radius: 50%; border: 2px solid #fff;
+    box-shadow: 0 0 6px rgba(0, 0, 0, 0.6);
+}
+.mr-marker:focus-visible { outline: none; }
+.mr-marker:focus-visible .mr-marker-dot { outline: 2px solid #58A6FF; outline-offset: 2px; }
+.mr-marker.stale .mr-marker-dot { opacity: 0.45; border-style: dashed; }
+.mr-marker.talking .mr-marker-dot::after {
+    content: ''; position: absolute; inset: -8px; border-radius: 50%; border: 3px solid #EF4444; animation: mr-ring 1s ease-out infinite;
+}
+.mr-marker.emergency .mr-marker-dot { background: #EF4444 !important; animation: mr-emergency 0.7s infinite; }
+@keyframes mr-ring { from { transform: scale(0.6); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+@keyframes mr-emergency { 50% { transform: scale(1.4); } }
+.mr-marker-label {
+    position: absolute; left: 12px; top: -10px; white-space: nowrap; font-size: 11px; font-weight: 700; color: #fff;
+    background: rgba(13, 17, 23, 0.82); border-radius: 4px; padding: 1px 5px; pointer-events: none;
+}
+.mr-marker-cam {
+    position: absolute; left: -24px; top: -22px; width: 18px; height: 16px; display: grid; place-items: center; border-radius: 4px;
+    background: var(--mr-accent); color: #fff; border: 1px solid #fff; box-shadow: 0 0 4px rgba(0, 0, 0, 0.6);
+}
+.mr-marker-cam[hidden] { display: none; }
+.mr-marker-cam:hover { background: #58A6FF; }
+.mr-marker-cam.dim { opacity: 0.5; }
+.mr-marker-cam .mr-cam-icon { margin: 0; }
+.mr-marker.talking .mr-marker-label { background: #EF4444; }
+.mr-popup { z-index: 3; }
+.mr-popup .maplibregl-popup-content {
+    background: var(--tblr-bg-surface, #161B22); color: var(--mr-text); border: 1px solid var(--mr-border); padding: 10px 12px; font-size: 12px; line-height: 1.5;
+}
+.mr-popup .maplibregl-popup-tip { display: none; }
+.mr-popup .maplibregl-popup-close-button { color: var(--mr-text2); padding: 0 6px; }
+.mr-popup-title { font-weight: 700; font-size: 13px; margin: 0 14px 2px 0; }
+.mr-popup-row { color: var(--mr-text2); }
+.mr-popup-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; min-width: 220px; }
+.mr-popup-actions .mr-mini { border-radius: 999px; min-height: 28px; }
